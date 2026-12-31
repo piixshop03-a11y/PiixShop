@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,133 +11,193 @@
 </head>
 <body>
   <div id="topAlertBanner" class="top-alert-banner hidden">
-    <div class="alert-content"><i class="fa-solid fa-bell"></i> <span id="topAlertText">PIIXSHOP में आपका स्वागत है!</span></div>
-    <button onclick="closeTopAlert()"><i class="fa-solid fa-xmark"></i></button>
+    <div class="alert-content"><i class="fa-solid fa-bell"></i> <span id="topAlertText">Welcome to PIIXSHOP!</span></div>
+    <button type="button" onclick="closeTopAlert()"><i class="fa-solid fa-xmark"></i></button>
   </div>
+
   <div id="notifPromptModal" class="modal-overlay hidden">
     <div class="glass-modal">
-      <h3><i class="fa-solid fa-bell"></i> नोटिफिकेशन अलर्ट</h3>
-      <p>नए प्रोजेक्ट और एडमिन अप्रूवल की तुरंत जानकारी पाने के लिए नोटिफिकेशन चालू करें।</p>
+      <h3><i class="fa-solid fa-bell"></i> Notification Alert</h3>
+      <p>Enable notifications for new projects and admin approvals.</p>
       <div class="modal-actions">
-        <button class="btn-maroon" onclick="setNotificationPref(true)">ऑन करें (Allow)</button>
-        <button class="btn-outline" onclick="setNotificationPref(false)">ऑफ रखें (Deny)</button>
+        <button type="button" class="btn-maroon" onclick="setNotificationPref(true)">Allow</button>
+        <button type="button" class="btn-outline" onclick="setNotificationPref(false)">Deny</button>
       </div>
     </div>
   </div>
+
   <header class="heading-3d">
     <div class="header-inner">
-      <button class="icon-btn-light" onclick="toggleDrawer()" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+      <button type="button" class="icon-btn-light" onclick="toggleDrawer()" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
       <h1 class="brand-title" onclick="navigateTo('home')">PIIXSHOP</h1>
       <div class="header-right-icons">
-        <button class="icon-btn-light" id="notifNavBtn" onclick="navigateTo('notifications')" title="Notifications"><i class="fa-solid fa-bell"></i><span id="notifBadge" class="badge hidden">0</span></button>
-        <button class="icon-btn-light" onclick="navigateTo('cart')" title="Cart"><i class="fa-solid fa-cart-shopping"></i><span id="cartBadge" class="badge">0</span></button>
-        <button class="icon-btn-light" onclick="handleAccountClick()" title="Account"><i class="fa-solid fa-user"></i></button>
+        <button type="button" class="icon-btn-light" id="notifNavBtn" onclick="navigateTo('notifications')" title="Notifications"><i class="fa-solid fa-bell"></i><span id="notifBadge" class="badge hidden">0</span></button>
+        <button type="button" class="icon-btn-light" onclick="navigateTo('cart')" title="Cart"><i class="fa-solid fa-cart-shopping"></i><span id="cartBadge" class="badge">0</span></button>
+        <button type="button" class="icon-btn-light" onclick="handleAccountClick()" title="Account"><i class="fa-solid fa-user"></i></button>
       </div>
     </div>
   </header>
-  <nav class="sub-topbar">
-    <a href="#home" onclick="navigateTo('home')"><i class="fa-solid fa-house"></i> होम</a>
-    <a href="#categories" onclick="navigateTo('categories')"><i class="fa-solid fa-grid-2"></i> कैटेगरी</a>
-    <a href="#offer-upload" onclick="navigateTo('account')"><i class="fa-solid fa-plus-circle"></i> ऑफर/पोस्ट</a>
-    <a href="#about" onclick="navigateTo('about')">About</a>
+
+  <nav class="sub-topbar" aria-label="Secondary navigation">
+    <a href="#home" data-i18n="navHome" onclick="navigateTo('home')"><i class="fa-solid fa-house"></i> Home</a>
+    <a href="#categories" data-i18n="navCategories" onclick="navigateTo('categories')"><i class="fa-solid fa-layer-group"></i> Categories</a>
+    <a href="#account" data-i18n="navPublish" onclick="navigateTo('account')"><i class="fa-solid fa-plus-circle"></i> Post/Offer</a>
+    <a href="#about" data-i18n="navAbout" onclick="navigateTo('about')">About</a>
   </nav>
+
   <aside id="sideDrawer" class="side-drawer">
-    <div class="drawer-header"><h2>PIIXSHOP</h2><button onclick="toggleDrawer()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="drawer-header"><h2>PIIXSHOP</h2><button type="button" onclick="toggleDrawer()"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="drawer-links">
-      <a href="#account" onclick="navigateTo('account'); toggleDrawer();">अकाउंट बनाएं / पब्लिश करें</a>
-      <a href="#about" onclick="navigateTo('about'); toggleDrawer();">About (हमारे बारे में)</a>
-      <a href="#privacy" onclick="navigateTo('privacy'); toggleDrawer();">पॉलिसी और प्राइवेसी</a>
-      <a href="#language" onclick="navigateTo('language'); toggleDrawer();">लैंग्वेज (Language)</a>
-      <a href="#categories" onclick="navigateTo('categories'); toggleDrawer();">कैटेगरी</a>
+      <a href="#account" data-i18n="menuAccount" onclick="navigateTo('account'); toggleDrawer();">Create Account / Publish</a>
+      <a href="#about" data-i18n="menuAbout" onclick="navigateTo('about'); toggleDrawer();">About</a>
+      <a href="#privacy" data-i18n="menuPrivacy" onclick="navigateTo('privacy'); toggleDrawer();">Policy & Privacy</a>
+      <a href="#language" data-i18n="menuLanguage" onclick="navigateTo('language'); toggleDrawer();">Language</a>
+      <a href="#categories" data-i18n="menuCategories" onclick="navigateTo('categories'); toggleDrawer();">Categories</a>
     </div>
-    <div class="drawer-categories-wrap"><h4>सभी कैटेगरी</h4><div id="drawerCategoriesGrid" class="drawer-cat-grid"></div></div>
+    <div class="drawer-categories-wrap">
+      <h4 data-i18n="allCategories">All Categories</h4>
+      <div id="drawerCategoriesGrid" class="drawer-cat-grid"></div>
+    </div>
     <div class="drawer-socials">
       <a href="#home" onclick="navigateTo('home'); toggleDrawer();" title="Home"><i class="fa-solid fa-house"></i></a>
-      <a href="https://whatsapp.com/channel/0029VbCUc6PFXUuYPdFhnE3f" target="_blank" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-      <a href="https://www.instagram.com/piixshop_?avpt=cGJrZG4yYm5mdTVn" target="_blank" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
-      <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" title="Facebook"><i class="fa-brands fa-facebook"></i></a>
-      <a href="https://www.youtube.com/@PiixShop" target="_blank" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
-      <a href="https://www.pinterest.com/" target="_blank" title="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
+      <a href="https://whatsapp.com/channel/0029VbCUc6PFXUuYPdFhnE3f" target="_blank" rel="noopener" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+      <a href="https://www.instagram.com/piixshop_?avpt=cGJrZG4yYm5mdTVn" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
+      <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook"></i></a>
+      <a href="https://www.youtube.com/@PiixShop" target="_blank" rel="noopener" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
+      <a href="https://www.pinterest.com/" target="_blank" rel="noopener" title="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
     </div>
   </aside>
   <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer()"></div>
+
   <main id="app">
     <section id="page-home" class="page-view">
       <div class="offer-section"><div class="offer-track-viewport"><div id="offerTrack" class="offer-track"></div></div></div>
       <div id="homeGridTop" class="product-grid"></div>
-      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3>अभी कोई प्रोजेक्ट अपलोड नहीं हुआ है</h3><p>नया प्रोजेक्ट या ऑफर पोस्ट जोड़ने के लिए अकाउंट आइकॉन पर क्लिक करें।</p></div>
+      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3 data-i18n="emptyTitle">No projects uploaded yet</h3><p data-i18n="emptySub">Click the account icon to publish a project or offer.</p></div>
       <div class="category-strip-wrap"><div id="homeCategoryStrip" class="category-strip"></div></div>
       <div id="homeGridBottom" class="product-grid"></div>
     </section>
+
     <section id="page-product" class="page-view hidden">
       <div id="productDetailContainer" class="product-detail-container"></div>
       <div class="category-strip-wrap"><div id="detailCategoryStrip" class="category-strip running-strip"></div></div>
       <div id="detailRelatedGrid" class="product-grid"></div>
     </section>
+
     <section id="page-shop" class="page-view hidden">
-      <div class="shop-header-bar"><button class="btn-outline" onclick="navigateTo('home')"><i class="fa-solid fa-arrow-left"></i> होम पेज</button><h2 id="shopPageTitle">शॉप प्रोजेक्ट्स</h2></div>
+      <div class="shop-header-bar"><button type="button" class="btn-outline" onclick="navigateTo('home')"><i class="fa-solid fa-arrow-left"></i> Home</button><h2 id="shopPageTitle">Shop Projects</h2></div>
       <div id="shopProjectsGrid" class="product-grid"></div>
     </section>
+
     <section id="page-account" class="page-view hidden">
       <div id="accountRulesStep" class="glass-panel">
-        <h2>अकाउंट नियम और शर्तें</h2>
+        <h2>Account Rules & Terms</h2>
         <div class="rules-text">
-          <p>1. सभी रिटेलर्स को PIIXSHOP की प्राइवेसी पॉलिसी और नियमों का पालन करना अनिवार्य है।</p>
-          <p>2. वर्तमान में लॉगिन और प्रोजेक्ट सेलिंग शुल्क ₹0 है।</p>
-          <p>3. फर्जी लिस्टिंग, धोखाधड़ी या कानूनी उल्लंघन पर अकाउंट सस्पेंड किया जा सकता है।</p>
-          <p>4. GST, इनवॉइसिंग, क्वालिटी और डिलीवरी की जिम्मेदारी संबंधित रिटेलर की होगी।</p>
+          <p>1. All retailers must follow PIIXSHOP's Privacy Policy and rules.</p>
+          <p>2. Login and project selling fees are currently ₹0.</p>
+          <p>3. Fake listings, fraud, or legal violations may result in suspension.</p>
+          <p>4. GST, invoicing, quality, and delivery remain the retailer's responsibility.</p>
         </div>
-        <label class="checkbox-row"><input type="checkbox" id="acceptRulesChk" /><span>मैं सभी नियम और शर्तों से सहमत हूँ।</span></label>
-        <button class="btn-maroon" onclick="proceedToAccountForm()">डन (आगे बढ़ें)</button>
+        <label class="checkbox-row"><input type="checkbox" id="acceptRulesChk" /><span>I agree to all rules and terms.</span></label>
+        <button type="button" class="btn-maroon" onclick="proceedToAccountForm()">Done (Continue)</button>
       </div>
+
       <div id="accountFormStep" class="glass-panel hidden">
-        <h2>रिटेलर अकाउंट बनाएं</h2>
+        <h2>Create Retailer Account</h2>
         <form id="retailerRegForm" onsubmit="submitRetailerForm(event)">
-          <label>शॉप का नाम *</label><input type="text" id="regShopName" required />
-          <label>ईमेल पता *</label><input type="email" id="regEmail" required />
-          <label>व्हाट्सप्प नंबर *</label><input type="tel" id="regWhatsapp" required />
-          <button type="submit" class="btn-maroon" id="regSubmitBtn">सबमिट करें</button>
+          <label>Shop Name *</label><input type="text" id="regShopName" required />
+          <label>Email *</label><input type="email" id="regEmail" required />
+          <label>WhatsApp Number *</label><input type="tel" id="regWhatsapp" required />
+          <button type="submit" class="btn-maroon" id="regSubmitBtn">Submit</button>
         </form>
       </div>
+
       <div id="accountThankYouStep" class="glass-panel center-text hidden">
         <i class="fa-solid fa-gift gift-icon"></i>
         <h1 class="thankyou-big">THANKYOU</h1>
         <p class="thankyou-sub">We will verify your account soon and send you a notification.</p>
-        <button class="btn-outline" onclick="approveAccountLocally()">एडमिन अप्रूवल टेस्ट करें (Unlock Publish)</button>
+        <button type="button" class="btn-outline" onclick="approveAccountLocally()">Test Admin Approval (Unlock Publish)</button>
       </div>
+
       <div id="accountPublishStep" class="glass-panel hidden">
         <div class="publish-tabs">
-          <button class="tab-btn active" onclick="switchPublishTab('project')">प्रोजेक्ट पब्लिश करें</button>
-          <button class="tab-btn" onclick="switchPublishTab('offer')">ऑफर पोस्ट अपलोड</button>
+          <button type="button" class="tab-btn active" onclick="switchPublishTab('project')">Publish Project</button>
+          <button type="button" class="tab-btn" onclick="switchPublishTab('offer')">Upload Offer Post</button>
         </div>
         <form id="publishProjectForm" onsubmit="publishProject(event)">
-          <label>शॉप का नाम *</label><input type="text" id="pubShop" required />
-          <label>प्रोजेक्ट हेडिंग *</label><input type="text" id="pubTitle" required />
-          <label>प्रोजेक्ट प्राइस (₹) *</label><input type="number" id="pubPrice" required />
-          <label>प्रोजेक्ट कैटेगरी *</label><select id="pubCategory" required></select>
-          <label>प्रोजेक्ट डिटेल्स *</label><textarea id="pubDetails" rows="4" required></textarea>
-          <label>ऑर्डर व्हाट्सप्प नंबर *</label><input type="tel" id="pubWhatsapp" required />
-          <label>लोकेशन *</label><input type="text" id="pubLocation" required />
-          <label>इमेज अपलोड (अधिकतम 3)</label><input type="file" id="pubImages" accept="image/*" multiple onchange="limitFiles(this, 3)" />
-          <button type="submit" class="btn-maroon">पब्लिश करें (Live)</button>
+          <label>Shop Name *</label><input type="text" id="pubShop" required />
+          <label>Project Heading *</label><input type="text" id="pubTitle" required />
+          <label>Project Price (₹) *</label><input type="number" id="pubPrice" required />
+          <label>Project Category (Type your own) *</label><input type="text" id="pubCategory" placeholder="Enter category name" required />
+          <label>Project Details *</label><textarea id="pubDetails" rows="4" required></textarea>
+          <label>Order WhatsApp Number *</label><input type="tel" id="pubWhatsapp" required />
+          <label>Location *</label><input type="text" id="pubLocation" required />
+          <label>Upload Images (Max 3)</label><input type="file" id="pubImages" accept="image/*" multiple onchange="limitFiles(this, 3)" />
+          <button type="submit" class="btn-maroon">Publish (Live)</button>
         </form>
         <form id="publishOfferForm" class="hidden" onsubmit="publishOffer(event)">
-          <label>ऑफर इमेज अपलोड *</label><input type="file" id="offerImage" accept="image/*" required />
-          <label>ऑफर शीर्षक</label><input type="text" id="offerTitle" />
-          <label>समय सीमा *</label>
-          <select id="offerDuration" required><option value="12">12 घंटा</option><option value="24" selected>24 घंटा</option><option value="48">48 घंटा</option></select>
-          <button type="submit" class="btn-maroon">ऑफर पोस्ट लाइव करें</button>
+          <label>Offer Image *</label><input type="file" id="offerImage" accept="image/*" required />
+          <label>Offer Title</label><input type="text" id="offerTitle" />
+          <label>Duration *</label>
+          <select id="offerDuration" required><option value="12">12 Hours</option><option value="24" selected>24 Hours</option><option value="48">48 Hours</option></select>
+          <button type="submit" class="btn-maroon">Publish Offer (Live)</button>
         </form>
       </div>
     </section>
-    <section id="page-cart" class="page-view hidden"><div class="glass-panel"><h2>आपका कार्ट</h2><div id="cartItemsList"></div></div></section>
-    <section id="page-notifications" class="page-view hidden"><div class="glass-panel"><h2>नोटिफिकेशन</h2><div id="notificationsList"></div></div></section>
-    <section id="page-about" class="page-view hidden"><div class="glass-luxury"><h2>ABAUTS PIIXSHOP</h2><p>PIIXSHOP — About Us & Terms. Compliance, zero commission, direct WhatsApp communication, and GST/legal responsibility with retailers.</p></div></section>
-    <section id="page-privacy" class="page-view hidden"><div class="glass-luxury"><h2>Privacy Policy</h2><p>𝗣𝗜𝗜𝗫𝗦𝗛𝗢𝗣 • Zero commission ₹0 • Contact: piixshop03@gmail.com</p></div></section>
-    <section id="page-language" class="page-view hidden"><div class="glass-luxury"><h2>लैंग्वेज</h2><button class="btn-outline" onclick="setLanguage('hi')">हिन्दी</button><button class="btn-outline" onclick="setLanguage('en')">English</button><button class="btn-outline" onclick="setLanguage('ur')">اردو</button></div></section>
-    <section id="page-categories" class="page-view hidden"><div class="glass-panel"><h2>सभी कैटेगरी</h2><div id="allCategoriesPageGrid" class="drawer-cat-grid"></div></div></section>
+
+    <section id="page-cart" class="page-view hidden"><div class="glass-panel"><h2>Your Cart</h2><div id="cartItemsList"></div></div></section>
+    <section id="page-notifications" class="page-view hidden"><div class="glass-panel"><h2>Notifications</h2><div id="notificationsList"></div></div></section>
+
+    <section id="page-about" class="page-view hidden">
+      <div class="glass-luxury">
+        <h2>ABAUTS PIIXSHOP</h2>
+        <h3>PIIXSHOP — About Us & Terms</h3>
+        <p>We warmly welcome all retailers and customers to PIIXSHOP.</p>
+        <h4>1. Compliance with Rules & Policies</h4>
+        <p>Following the platform's Privacy Policy and rules is mandatory for every user. If any violation is found, our team may suspend the relevant account. Please use the platform with trust and transparency.</p>
+        <h4>2. Login & Project Selling Fees</h4>
+        <p>App login and project selling are currently free. In the future, a fee may be introduced for Fast Login. As long as you do not log out, your account may remain active under the same session/payment; after logging out, logging back in will require the applicable fee.</p>
+        <h4>3. Communication & Data Privacy</h4>
+        <p>Customers and retailers may discuss project details directly on personal WhatsApp. During this process, we do not collect your location or private personal data. Information that you publicly share or publish remains stored securely in our system.</p>
+        <h4>4. Commission, GST & Payment Responsibility</h4>
+        <p>No commission is charged for logging in. Retailers independently determine their project pricing, GST handling, and payment methods; PIIXSHOP holds no direct authority or mediation role in these arrangements.</p>
+        <h4>5. Legal Compliance</h4>
+        <p>If a retailer sells projects without required GST/compliance or breaches applicable personal or business laws, the PIIXSHOP team may remove the listing or account, and further action may follow as permitted by law. We hope all members share and sell their projects on PIIXSHOP with honesty and responsibility.</p>
+      </div>
+    </section>
+
+    <section id="page-privacy" class="page-view hidden">
+      <div class="glass-luxury">
+        <h2>Privacy Policy</h2>
+        <p>ــــــــــــــــــــــــــــــــــــ<br/><strong>𝗣𝗜𝗜𝗫𝗦𝗛𝗢𝗣</strong><br/>ــــــــــــــــــــــــــــــــــــ</p>
+        <ul>
+          <li><strong>Usage:</strong> Account creation, login, order management, app security, bug fixes, fraud prevention, and legal compliance.</li>
+          <li><strong>Payments & Zero Commission:</strong> Platform fee/commission is currently ₹0 (advance notice will be given for future changes). Payments go directly to the retailer's account/gateway via authorized payment partners; sensitive credentials like card details or UPI PINs are not stored by PIIXSHOP.</li>
+          <li><strong>Sharing:</strong> Data is shared only as needed for order fulfillment/logistics and is never sold to third parties.</li>
+          <li><strong>Security:</strong> Reasonable technical safeguards protect user data.</li>
+          <li><strong>Platform Role & Tax:</strong> PIIXSHOP is an order/connectivity tool; product quality, stock, delivery, returns, refunds, GST/Income Tax compliance, and invoicing rest with the respective retailer.</li>
+          <li><strong>Suspension:</strong> Accounts may be suspended for fake listings, fraud, or legal violations.</li>
+          <li><strong>Deletion Requests:</strong> Contact <a href="mailto:piixshop03@gmail.com">piixshop03@gmail.com</a> to close an account or request data deletion.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="page-language" class="page-view hidden">
+      <div class="glass-luxury">
+        <h2>Language</h2>
+        <div class="lang-actions">
+          <button type="button" class="btn-outline" onclick="setLanguage('en')">English</button>
+          <button type="button" class="btn-outline" onclick="setLanguage('hi')">हिन्दी</button>
+          <button type="button" class="btn-outline" onclick="setLanguage('ur')">اردو</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="page-categories" class="page-view hidden"><div class="glass-panel"><h2>All Categories</h2><div id="allCategoriesPageGrid" class="drawer-cat-grid"></div></div></section>
   </main>
-  <div id="shareModal" class="modal-overlay hidden"><div class="glass-modal"><h3>शेयर करें</h3><div id="shareButtonsContainer" class="share-icons-grid"></div><button class="btn-outline" onclick="closeShareModal()">बंद करें</button></div></div>
+
+  <div id="shareModal" class="modal-overlay hidden"><div class="glass-modal"><h3>Share</h3><div id="shareButtonsContainer" class="share-icons-grid"></div><button type="button" class="btn-outline" onclick="closeShareModal()">Close</button></div></div>
+
   <footer class="site-footer">
     <div class="footer-links"><a href="#about" onclick="navigateTo('about')">About</a><a href="#privacy" onclick="navigateTo('privacy')">Privacy Policy</a></div>
     <p>© 2026 PIIXSHOP • <a href="mailto:Piixshop03@gmail.com">Piixshop03@gmail.com</a></p>
