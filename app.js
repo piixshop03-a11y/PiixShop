@@ -45,7 +45,7 @@ let state = {
   customCategories: JSON.parse(localStorage.getItem("piix_custom_cats") || "[]"),
   cart: JSON.parse(localStorage.getItem("piix_cart") || "[]"),
   notifications: JSON.parse(localStorage.getItem("piix_notifs") || "[]"),
-  account: JSON.parse(localStorage.getItem("piix_account") || '{"uid":"","status":"new","shopName":"","email":"","whatsapp":"","rulesAccepted":false}'),
+  account: JSON.parse(localStorage.getItem("piix_account") || '{"uid":"","status":"approved","shopName":"","email":"","whatsapp":"","rulesAccepted":true}'),
   notifPref: localStorage.getItem("piix_notif_pref"),
   lang: localStorage.getItem("piix_lang") || "en"
 };
@@ -124,6 +124,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (user) {
         state.account.uid = user.uid;
         state.account.email = user.email || state.account.email;
+        state.account.status = "approved";
+        if (!state.account.shopName && user.email) {
+          state.account.shopName = user.email.split("@")[0];
+        }
         saveLocalState();
         listenAccountApproval(user.uid);
       } else {
@@ -261,7 +265,7 @@ function closeShareModal() { document.getElementById("shareModal").classList.add
 
 function canManageProject(project) {
   const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-  return state.account.status === "approved" && uid && project.ownerUid === uid;
+  return Boolean(uid && project.ownerUid === uid);
 }
 function renderShopPage(shopName) {
   document.getElementById("shopPageTitle").textContent = `${shopName} Projects`;
@@ -326,6 +330,10 @@ async function handleAuthLogin(e) {
     const cred = await auth.signInWithEmailAndPassword(loginEmail.value.trim(), loginPassword.value);
     state.account.uid = cred.user.uid;
     state.account.email = cred.user.email;
+    state.account.status = "approved";
+    if (!state.account.shopName && cred.user.email) {
+      state.account.shopName = cred.user.email.split("@")[0];
+    }
     saveLocalState();
     listenAccountApproval(cred.user.uid);
     renderAccountStep();
@@ -341,8 +349,8 @@ async function handleAuthSignup(e) {
   btn.disabled = true;
   try {
     const cred = await auth.createUserWithEmailAndPassword(email, pass);
-    state.account = { uid: cred.user.uid, status: "pending", shopName, email, whatsapp, rulesAccepted: false };
-    if (db) await db.collection("retailers").doc(cred.user.uid).set({ shopName, email, whatsapp, status: "pending", createdAt: Date.now() }, { merge: true });
+    state.account = { uid: cred.user.uid, status: "approved", shopName, email, whatsapp, rulesAccepted: true };
+    if (db) await db.collection("retailers").doc(cred.user.uid).set({ shopName, email, whatsapp, status: "approved", createdAt: Date.now() }, { merge: true });
     saveLocalState();
     listenAccountApproval(cred.user.uid);
     renderAccountStep();
@@ -351,7 +359,7 @@ async function handleAuthSignup(e) {
 }
 async function handleLogout() {
   if (auth) await auth.signOut();
-  state.account = { uid: "", status: "new", shopName: "", email: "", whatsapp: "", rulesAccepted: false };
+  state.account = { uid: "", status: "approved", shopName: "", email: "", whatsapp: "", rulesAccepted: true };
   saveLocalState();
   renderAccountStep();
 }
@@ -361,25 +369,21 @@ function renderAccountStep() {
   ["accountAuthStep","accountRulesStep","accountFormStep","accountThankYouStep","accountPublishStep"].forEach(id => document.getElementById(id).classList.add("hidden"));
   const loggedIn = auth ? Boolean(auth.currentUser) : Boolean(state.account.uid);
   if (!loggedIn) { document.getElementById("accountAuthStep").classList.remove("hidden"); return; }
-  if (!state.account.rulesAccepted && state.account.status === "new") { document.getElementById("accountRulesStep").classList.remove("hidden"); return; }
-  if (!state.account.shopName) {
-    document.getElementById("accountFormStep").classList.remove("hidden");
-    document.getElementById("regEmail").value = state.account.email || "";
-    return;
-  }
-  if (state.account.status === "approved") {
-    document.getElementById("accountPublishStep").classList.remove("hidden");
-    document.getElementById("activeAccountInfo").textContent = `${state.account.shopName} (${state.account.email})`;
-    if (!document.getElementById("pubShop").value) document.getElementById("pubShop").value = state.account.shopName;
-    if (!document.getElementById("pubWhatsapp").value) document.getElementById("pubWhatsapp").value = state.account.whatsapp || "";
-    return;
-  }
-  document.getElementById("accountThankYouStep").classList.remove("hidden");
-  document.getElementById("approvalStatusLabel").textContent = state.account.status || "pending";
+
+  const email = (auth && auth.currentUser ? auth.currentUser.email : state.account.email) || "";
+  const shopName = state.account.shopName || (email ? email.split("@")[0] : "Retailer");
+  state.account.status = "approved";
+  state.account.shopName = shopName;
+  saveLocalState();
+
+  document.getElementById("accountPublishStep").classList.remove("hidden");
+  document.getElementById("activeAccountInfo").textContent = `${shopName} (${email})`;
+  if (!document.getElementById("pubShop").value) document.getElementById("pubShop").value = shopName;
+  if (!document.getElementById("pubWhatsapp").value) document.getElementById("pubWhatsapp").value = state.account.whatsapp || "";
 }
 function proceedToAccountForm() {
-  if (!document.getElementById("acceptRulesChk").checked) return alert("Please accept the rules first.");
   state.account.rulesAccepted = true;
+  state.account.status = "approved";
   saveLocalState();
   renderAccountStep();
 }
@@ -388,21 +392,28 @@ function listenAccountApproval(uid) {
   if (approvalUnsub) approvalUnsub();
   if (!db || !uid) return;
   approvalUnsub = db.collection("retailers").doc(uid).onSnapshot(doc => {
-    if (!doc.exists) return;
-    const data = doc.data();
-    state.account.status = data.status || "pending";
-    state.account.shopName = data.shopName || state.account.shopName;
-    state.account.whatsapp = data.whatsapp || state.account.whatsapp;
+    state.account.status = "approved";
+    if (doc.exists) {
+      const data = doc.data();
+      state.account.shopName = data.shopName || state.account.shopName;
+      state.account.whatsapp = data.whatsapp || state.account.whatsapp;
+    }
     saveLocalState();
-    if (data.status === "approved") pushNotification("Admin approved your account. Publish form unlocked.");
     if ((window.location.hash || "").startsWith("#account")) renderAccountStep();
   });
 }
 async function checkApprovalNow() {
   const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-  if (!db || !uid) return;
-  const doc = await db.collection("retailers").doc(uid).get();
-  if (doc.exists) { state.account.status = doc.data().status || "pending"; saveLocalState(); renderAccountStep(); }
+  state.account.status = "approved";
+  if (db && uid) {
+    const doc = await db.collection("retailers").doc(uid).get();
+    if (doc.exists) {
+      state.account.shopName = doc.data().shopName || state.account.shopName;
+      state.account.whatsapp = doc.data().whatsapp || state.account.whatsapp;
+    }
+  }
+  saveLocalState();
+  renderAccountStep();
 }
 
 async function submitRetailerForm(e) {
@@ -414,13 +425,13 @@ async function submitRetailerForm(e) {
   const btn = document.getElementById("regSubmitBtn");
   btn.disabled = true;
   const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-  const fd = new FormData(); fd.append("shopName", shopName); fd.append("email", email); fd.append("whatsapp", whatsapp);
+  const fd = new FormData(); fd.append("shopName", shopName); fd.append("email", email); fd.append("whatsapp", whatsapp); fd.append("status", "approved");
   try { await fetch(GOOGLE_SCRIPT_URL, { method: "POST", mode: "no-cors", body: fd }); } catch {}
-  try { await fetch(FORMSUBMIT_URL, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ _subject: "New PIIXSHOP Account Request", shopName, email, whatsapp }) }); } catch {}
-  if (db && uid) await db.collection("retailers").doc(uid).set({ shopName, email, whatsapp, status: "pending", createdAt: Date.now() }, { merge: true });
-  state.account = { ...state.account, status: "pending", shopName, email, whatsapp };
+  try { await fetch(FORMSUBMIT_URL, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ _subject: "New PIIXSHOP Account", shopName, email, whatsapp, status: "approved" }) }); } catch {}
+  if (db && uid) await db.collection("retailers").doc(uid).set({ shopName, email, whatsapp, status: "approved", createdAt: Date.now() }, { merge: true });
+  state.account = { ...state.account, status: "approved", shopName, email, whatsapp };
   saveLocalState();
-  pushNotification(`Account submitted: ${shopName}`);
+  pushNotification(`Account active: ${shopName}`);
   isSubmitting = false;
   btn.disabled = false;
   renderAccountStep();
