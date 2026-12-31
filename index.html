@@ -39,41 +39,49 @@
   </header>
 
   <nav class="sub-topbar" aria-label="Secondary navigation">
-    <a href="#home" data-i18n="navHome" onclick="navigateTo('home')"><i class="fa-solid fa-house"></i> Home</a>
-    <a href="#categories" data-i18n="navCategories" onclick="navigateTo('categories')"><i class="fa-solid fa-layer-group"></i> Categories</a>
-    <a href="#account" data-i18n="navPublish" onclick="navigateTo('account')"><i class="fa-solid fa-plus-circle"></i> Post/Offer</a>
-    <a href="#about" data-i18n="navAbout" onclick="navigateTo('about')">About</a>
+    <a href="#home" onclick="navigateTo('home')" title="Home" aria-label="Home"><i class="fa-solid fa-house"></i></a>
+    <a href="#categories" onclick="navigateTo('categories')" title="Categories" aria-label="Categories"><i class="fa-solid fa-layer-group"></i></a>
+    <button type="button" class="topbar-icon-btn" onclick="toggleSearchBar()" title="Search" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+    <a href="#account" onclick="handleAccountClick(); return false;" title="Account" aria-label="Account"><i class="fa-solid fa-user-plus"></i></a>
   </nav>
 
+  <div id="searchBarPanel" class="search-bar-panel hidden">
+    <input type="text" id="globalSearchInput" placeholder="Search projects, shops, categories..." oninput="runSearchQuery(this.value)" />
+    <div id="searchResultsBox" class="search-results-box hidden"></div>
+  </div>
+
   <aside id="sideDrawer" class="side-drawer">
-    <div class="drawer-header"><h2>PIIXSHOP</h2><button type="button" onclick="toggleDrawer()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="drawer-header">
+      <h2>PIIXSHOP</h2>
+      <button type="button" onclick="toggleDrawer(false)"><i class="fa-solid fa-xmark"></i></button>
+    </div>
     <div class="drawer-links">
-      <a href="#account" data-i18n="menuAccount" onclick="navigateTo('account'); toggleDrawer();">Create Account / Publish</a>
-      <a href="#about" data-i18n="menuAbout" onclick="navigateTo('about'); toggleDrawer();">About</a>
-      <a href="#privacy" data-i18n="menuPrivacy" onclick="navigateTo('privacy'); toggleDrawer();">Policy & Privacy</a>
-      <a href="#language" data-i18n="menuLanguage" onclick="navigateTo('language'); toggleDrawer();">Language</a>
-      <a href="#categories" data-i18n="menuCategories" onclick="navigateTo('categories'); toggleDrawer();">Categories</a>
+      <a href="#account" onclick="navigateTo('account'); toggleDrawer(false);">Create Account / Publish</a>
+      <a href="#about" onclick="navigateTo('about'); toggleDrawer(false);">About</a>
+      <a href="#privacy" onclick="navigateTo('privacy'); toggleDrawer(false);">Policy & Privacy</a>
+      <a href="#language" onclick="navigateTo('language'); toggleDrawer(false);">Language</a>
+      <a href="#categories" onclick="navigateTo('categories'); toggleDrawer(false);">Categories</a>
     </div>
     <div class="drawer-categories-wrap">
-      <h4 data-i18n="allCategories">All Categories</h4>
+      <h4>All Categories</h4>
       <div id="drawerCategoriesGrid" class="drawer-cat-grid"></div>
     </div>
-    <div class="drawer-socials">
-      <a href="#home" onclick="navigateTo('home'); toggleDrawer();" title="Home"><i class="fa-solid fa-house"></i></a>
-      <a href="https://whatsapp.com/channel/0029VbCUc6PFXUuYPdFhnE3f" target="_blank" rel="noopener" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-      <a href="https://www.instagram.com/piixshop_?avpt=cGJrZG4yYm5mdTVn" target="_blank" rel="noopener" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
-      <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" rel="noopener" title="Facebook"><i class="fa-brands fa-facebook"></i></a>
-      <a href="https://www.youtube.com/@PiixShop" target="_blank" rel="noopener" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
-      <a href="https://www.pinterest.com/" target="_blank" rel="noopener" title="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
+    <div class="drawer-socials" aria-label="Social links">
+      <a href="#home" onclick="navigateTo('home'); toggleDrawer(false);" title="Home"><i class="fa-solid fa-house"></i></a>
+      <a href="https://whatsapp.com/channel/0029VbCUc6PFXUuYPdFhnE3f" target="_blank" rel="noopener noreferrer" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+      <a href="https://www.instagram.com/piixshop_?avpt=cGJrZG4yYm5mdTVn" target="_blank" rel="noopener noreferrer" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
+      <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" rel="noopener noreferrer" title="Facebook"><i class="fa-brands fa-facebook"></i></a>
+      <a href="https://www.youtube.com/@PiixShop" target="_blank" rel="noopener noreferrer" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
+      <a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" title="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
     </div>
   </aside>
-  <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer()"></div>
+  <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer(false)"></div>
 
   <main id="app">
     <section id="page-home" class="page-view">
       <div class="offer-section"><div class="offer-track-viewport"><div id="offerTrack" class="offer-track"></div></div></div>
       <div id="homeGridTop" class="product-grid"></div>
-      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3 data-i18n="emptyTitle">No projects uploaded yet</h3><p data-i18n="emptySub">Click the account icon to publish a project or offer.</p></div>
+      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3>No projects uploaded yet</h3><p>Click the account icon to publish a project or offer.</p></div>
       <div class="category-strip-wrap"><div id="homeCategoryStrip" class="category-strip"></div></div>
       <div id="homeGridBottom" class="product-grid"></div>
     </section>
@@ -116,7 +124,8 @@
         <i class="fa-solid fa-gift gift-icon"></i>
         <h1 class="thankyou-big">THANKYOU</h1>
         <p class="thankyou-sub">We will verify your account soon and send you a notification.</p>
-        <button type="button" class="btn-outline" onclick="approveAccountLocally()">Test Admin Approval (Unlock Publish)</button>
+        <p class="hint-text">Approval Status: <strong id="approvalStatusLabel">pending</strong></p>
+        <button type="button" class="btn-outline" onclick="checkApprovalNow()">Refresh Approval Status</button>
       </div>
 
       <div id="accountPublishStep" class="glass-panel hidden">
@@ -177,19 +186,16 @@
           <li><strong>Security:</strong> Reasonable technical safeguards protect user data.</li>
           <li><strong>Platform Role & Tax:</strong> PIIXSHOP is an order/connectivity tool; product quality, stock, delivery, returns, refunds, GST/Income Tax compliance, and invoicing rest with the respective retailer.</li>
           <li><strong>Suspension:</strong> Accounts may be suspended for fake listings, fraud, or legal violations.</li>
-          <li><strong>Deletion Requests:</strong> Contact <a href="mailto:piixshop03@gmail.com">piixshop03@gmail.com</a> to close an account or request data deletion.</li>
+          <li><strong>Deletion Requests:</strong> Contact account support to close an account or request data deletion.</li>
         </ul>
       </div>
     </section>
 
     <section id="page-language" class="page-view hidden">
       <div class="glass-luxury">
-        <h2>Language</h2>
-        <div class="lang-actions">
-          <button type="button" class="btn-outline" onclick="setLanguage('en')">English</button>
-          <button type="button" class="btn-outline" onclick="setLanguage('hi')">हिन्दी</button>
-          <button type="button" class="btn-outline" onclick="setLanguage('ur')">اردو</button>
-        </div>
+        <h2>Indian Languages</h2>
+        <p>Select a spoken or written language of India (stays active across refreshes):</p>
+        <div id="indianLangList" class="lang-grid"></div>
       </div>
     </section>
 
@@ -200,7 +206,7 @@
 
   <footer class="site-footer">
     <div class="footer-links"><a href="#about" onclick="navigateTo('about')">About</a><a href="#privacy" onclick="navigateTo('privacy')">Privacy Policy</a></div>
-    <p>© 2026 PIIXSHOP • <a href="mailto:Piixshop03@gmail.com">Piixshop03@gmail.com</a></p>
+    <p class="copyright-light">©P11X5H0P-90M491</p>
   </footer>
   <script src="app.js"></script>
 </body>
