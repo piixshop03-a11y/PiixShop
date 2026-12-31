@@ -1,14 +1,24 @@
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx2AhPSSEUcjpFqpuwkShoe4m6IpzeTa396ApvOWYRudYs7UyshjK1afyhEDcDDxeoHKA/exec";
 const FORMSUBMIT_URL = "https://formsubmit.co/ajax/piixshop03@gmail.com";
-const firebaseConfig = { apiKey: "YOUR_API_KEY", authDomain: "YOUR_PROJECT.firebaseapp.com", projectId: "YOUR_PROJECT_ID", storageBucket: "YOUR_PROJECT.appspot.com", messagingSenderId: "YOUR_SENDER_ID", appId: "YOUR_APP_ID" };
+const firebaseConfig = {
+  apiKey: "AIzaSyBnMHC0yrLvuX8dUkzOtD5w8xWzpKVdTK8",
+  authDomain: "piixshop.firebaseapp.com",
+  projectId: "piixshop",
+  storageBucket: "piixshop.firebasestorage.app",
+  messagingSenderId: "1090921361728",
+  appId: "1:1090921361728:web:d27c77fe8bb41798fb8aa5",
+  measurementId: "G-L82TLJ2BVM"
+};
 
 let db = null;
 let auth = null;
 let isSubmitting = false;
 
 try {
-  if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
-    firebase.initializeApp(firebaseConfig);
+  if (typeof firebase !== "undefined" && firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
     db = firebase.firestore();
     auth = firebase.auth();
   }
