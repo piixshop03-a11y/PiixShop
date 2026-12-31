@@ -1,5 +1,7 @@
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx2AhPSSEUcjpFqpuwkShoe4m6IpzeTa396ApvOWYRudYs7UyshjK1afyhEDcDDxeoHKA/exec";
 const FORMSUBMIT_URL = "https://formsubmit.co/ajax/piixshop03@gmail.com";
+
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyBnMHC0yrLvuX8dUkzOtD5w8xWzpKVdTK8",
   authDomain: "piixshop.firebaseapp.com",
@@ -22,7 +24,9 @@ try {
     db = firebase.firestore();
     auth = firebase.auth();
   }
-} catch (e) { console.error(e); }
+} catch (e) {
+  console.error("FIREBASE_INIT_ERR:", e);
+}
 
 const INDIAN_LANGUAGES = [
   { code: "en", label: "English", dir: "ltr" }, { code: "hi", label: "हिन्दी (Hindi)", dir: "ltr" }, { code: "ur", label: "اردو (Urdu)", dir: "rtl" },
