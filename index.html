@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PIIXSHOP - E-Commerce Platform</title>
+  <link rel="canonical" href="./" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#4a0e17" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
@@ -38,15 +42,11 @@
     </div>
   </header>
 
-  <nav class="sub-topbar" aria-label="Secondary navigation">
-    <a href="#home" onclick="navigateTo('home')" title="Home" aria-label="Home"><i class="fa-solid fa-house"></i></a>
-    <a href="#categories" onclick="navigateTo('categories')" title="Categories" aria-label="Categories"><i class="fa-solid fa-layer-group"></i></a>
-    <button type="button" class="topbar-icon-btn" onclick="toggleSearchBar()" title="Search" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
-    <a href="#account" onclick="handleAccountClick(); return false;" title="Account" aria-label="Account"><i class="fa-solid fa-user-plus"></i></a>
-  </nav>
-
   <div id="searchBarPanel" class="search-bar-panel hidden">
-    <input type="text" id="globalSearchInput" placeholder="Search projects, shops, categories..." oninput="runSearchQuery(this.value)" />
+    <div class="search-input-row">
+      <input type="text" id="globalSearchInput" placeholder="Search projects, shops, categories..." oninput="runSearchQuery(this.value)" />
+      <button type="button" class="btn-outline" onclick="toggleSearchBar(false)">Close</button>
+    </div>
     <div id="searchResultsBox" class="search-results-box hidden"></div>
   </div>
 
@@ -56,7 +56,7 @@
       <button type="button" onclick="toggleDrawer(false)"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="drawer-links">
-      <a href="#account" onclick="navigateTo('account'); toggleDrawer(false);">Create Account / Publish</a>
+      <a href="#account" onclick="navigateTo('account'); toggleDrawer(false);">Account / Login / Publish</a>
       <a href="#about" onclick="navigateTo('about'); toggleDrawer(false);">About</a>
       <a href="#privacy" onclick="navigateTo('privacy'); toggleDrawer(false);">Policy & Privacy</a>
       <a href="#language" onclick="navigateTo('language'); toggleDrawer(false);">Language</a>
@@ -73,6 +73,7 @@
       <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" rel="noopener noreferrer" title="Facebook"><i class="fa-brands fa-facebook"></i></a>
       <a href="https://www.youtube.com/@PiixShop" target="_blank" rel="noopener noreferrer" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
       <a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" title="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
+      <a href="mailto:piixshop03@gmail.com" title="Email"><i class="fa-solid fa-envelope"></i></a>
     </div>
   </aside>
   <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer(false)"></div>
@@ -81,7 +82,7 @@
     <section id="page-home" class="page-view">
       <div class="offer-section"><div class="offer-track-viewport"><div id="offerTrack" class="offer-track"></div></div></div>
       <div id="homeGridTop" class="product-grid"></div>
-      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3>No projects uploaded yet</h3><p>Click the account icon to publish a project or offer.</p></div>
+      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3>No projects uploaded yet</h3><p>Click the account icon to sign in and publish.</p></div>
       <div class="category-strip-wrap"><div id="homeCategoryStrip" class="category-strip"></div></div>
       <div id="homeGridBottom" class="product-grid"></div>
     </section>
@@ -93,12 +94,35 @@
     </section>
 
     <section id="page-shop" class="page-view hidden">
-      <div class="shop-header-bar"><button type="button" class="btn-outline" onclick="navigateTo('home')"><i class="fa-solid fa-arrow-left"></i> Home</button><h2 id="shopPageTitle">Shop Projects</h2></div>
-      <div id="shopProjectsGrid" class="product-grid"></div>
+      <div class="shop-header-bar">
+        <button type="button" class="btn-outline" onclick="navigateTo('home')"><i class="fa-solid fa-arrow-left"></i> Home</button>
+        <h2 id="shopPageTitle">Shop Projects</h2>
+      </div>
+      <div id="shopProjectsGrid" class="shop-manage-list"></div>
     </section>
 
     <section id="page-account" class="page-view hidden">
-      <div id="accountRulesStep" class="glass-panel">
+      <div id="accountAuthStep" class="glass-panel">
+        <h2>Retailer Login / Sign-Up</h2>
+        <div class="publish-tabs">
+          <button type="button" id="tabLoginBtn" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
+          <button type="button" id="tabSignupBtn" class="tab-btn" onclick="switchAuthTab('signup')">Sign-Up</button>
+        </div>
+        <form id="authLoginForm" onsubmit="handleAuthLogin(event)">
+          <label>Email *</label><input type="email" id="loginEmail" required />
+          <label>Password *</label><input type="password" id="loginPassword" minlength="6" required />
+          <button type="submit" class="btn-maroon" id="loginBtn">Login</button>
+        </form>
+        <form id="authSignupForm" class="hidden" onsubmit="handleAuthSignup(event)">
+          <label>Shop Name *</label><input type="text" id="signupShopName" required />
+          <label>Email *</label><input type="email" id="signupEmail" required />
+          <label>WhatsApp Number (10-15 digits) *</label><input type="tel" id="signupWhatsapp" required />
+          <label>Password (min 6 chars) *</label><input type="password" id="signupPassword" minlength="6" required />
+          <button type="submit" class="btn-maroon" id="signupBtn">Create Account</button>
+        </form>
+      </div>
+
+      <div id="accountRulesStep" class="glass-panel hidden">
         <h2>Account Rules & Terms</h2>
         <div class="rules-text">
           <p>1. All retailers must follow PIIXSHOP's Privacy Policy and rules.</p>
@@ -108,15 +132,16 @@
         </div>
         <label class="checkbox-row"><input type="checkbox" id="acceptRulesChk" /><span>I agree to all rules and terms.</span></label>
         <button type="button" class="btn-maroon" onclick="proceedToAccountForm()">Done (Continue)</button>
+        <button type="button" class="btn-outline" onclick="handleLogout()">Logout</button>
       </div>
 
       <div id="accountFormStep" class="glass-panel hidden">
-        <h2>Create Retailer Account</h2>
+        <h2>Complete Retailer Profile</h2>
         <form id="retailerRegForm" onsubmit="submitRetailerForm(event)">
           <label>Shop Name *</label><input type="text" id="regShopName" required />
           <label>Email *</label><input type="email" id="regEmail" required />
           <label>WhatsApp Number *</label><input type="tel" id="regWhatsapp" required />
-          <button type="submit" class="btn-maroon" id="regSubmitBtn">Submit</button>
+          <button type="submit" class="btn-maroon" id="regSubmitBtn">Submit for Approval</button>
         </form>
       </div>
 
@@ -125,31 +150,38 @@
         <h1 class="thankyou-big">THANKYOU</h1>
         <p class="thankyou-sub">We will verify your account soon and send you a notification.</p>
         <p class="hint-text">Approval Status: <strong id="approvalStatusLabel">pending</strong></p>
-        <button type="button" class="btn-outline" onclick="checkApprovalNow()">Refresh Approval Status</button>
+        <button type="button" class="btn-outline" onclick="checkApprovalNow()">Refresh Status</button>
+        <button type="button" class="btn-outline" onclick="handleLogout()">Logout</button>
       </div>
 
       <div id="accountPublishStep" class="glass-panel hidden">
+        <div class="account-top-bar">
+          <span id="activeAccountInfo"></span>
+          <button type="button" class="btn-outline" onclick="handleLogout()">Logout</button>
+        </div>
         <div class="publish-tabs">
-          <button type="button" class="tab-btn active" onclick="switchPublishTab('project')">Publish Project</button>
-          <button type="button" class="tab-btn" onclick="switchPublishTab('offer')">Upload Offer Post</button>
+          <button type="button" id="tabProjectBtn" class="tab-btn active" onclick="switchPublishTab('project')">Publish Project</button>
+          <button type="button" id="tabOfferBtn" class="tab-btn" onclick="switchPublishTab('offer')">Upload Offer Post</button>
         </div>
         <form id="publishProjectForm" onsubmit="publishProject(event)">
           <label>Shop Name *</label><input type="text" id="pubShop" required />
           <label>Project Heading *</label><input type="text" id="pubTitle" required />
-          <label>Project Price (₹) *</label><input type="number" id="pubPrice" required />
-          <label>Project Category (Type your own) *</label><input type="text" id="pubCategory" placeholder="Enter category name" required />
+          <label>Project Price (₹) *</label><input type="number" id="pubPrice" min="1" required />
+          <label>Project Category (Type your own) *</label><input type="text" id="pubCategory" placeholder="e.g. Silk" required />
+          <label>Stock Status *</label>
+          <select id="pubStock"><option value="in_stock" selected>In Stock</option><option value="sold">Sold</option></select>
           <label>Project Details *</label><textarea id="pubDetails" rows="4" required></textarea>
           <label>Order WhatsApp Number *</label><input type="tel" id="pubWhatsapp" required />
           <label>Location *</label><input type="text" id="pubLocation" required />
-          <label>Upload Images (Max 3)</label><input type="file" id="pubImages" accept="image/*" multiple onchange="limitFiles(this, 3)" />
-          <button type="submit" class="btn-maroon">Publish (Live)</button>
+          <label>Upload Images (Max 3, auto-compressed to 800px)</label><input type="file" id="pubImages" accept="image/*" multiple onchange="limitFiles(this, 3)" />
+          <button type="submit" class="btn-maroon" id="publishProjectBtn">Publish (Live)</button>
         </form>
         <form id="publishOfferForm" class="hidden" onsubmit="publishOffer(event)">
           <label>Offer Image *</label><input type="file" id="offerImage" accept="image/*" required />
           <label>Offer Title</label><input type="text" id="offerTitle" />
           <label>Duration *</label>
           <select id="offerDuration" required><option value="12">12 Hours</option><option value="24" selected>24 Hours</option><option value="48">48 Hours</option></select>
-          <button type="submit" class="btn-maroon">Publish Offer (Live)</button>
+          <button type="submit" class="btn-maroon" id="publishOfferBtn">Publish Offer (Live)</button>
         </form>
       </div>
     </section>
@@ -186,7 +218,7 @@
           <li><strong>Security:</strong> Reasonable technical safeguards protect user data.</li>
           <li><strong>Platform Role & Tax:</strong> PIIXSHOP is an order/connectivity tool; product quality, stock, delivery, returns, refunds, GST/Income Tax compliance, and invoicing rest with the respective retailer.</li>
           <li><strong>Suspension:</strong> Accounts may be suspended for fake listings, fraud, or legal violations.</li>
-          <li><strong>Deletion Requests:</strong> Contact account support to close an account or request data deletion.</li>
+          <li><strong>Deletion Requests:</strong> Contact piixshop03@gmail.com to close an account or request data deletion.</li>
         </ul>
       </div>
     </section>
@@ -208,6 +240,14 @@
     <div class="footer-links"><a href="#about" onclick="navigateTo('about')">About</a><a href="#privacy" onclick="navigateTo('privacy')">Privacy Policy</a></div>
     <p class="copyright-light">©P11X5H0P-90M491</p>
   </footer>
+
+  <nav class="sub-topbar" aria-label="Bottom navigation">
+    <a href="#home" onclick="navigateTo('home')" title="Home" aria-label="Home"><i class="fa-solid fa-house"></i></a>
+    <a href="#categories" onclick="navigateTo('categories')" title="Categories" aria-label="Categories"><i class="fa-solid fa-layer-group"></i></a>
+    <button type="button" class="topbar-icon-btn" onclick="toggleSearchBar()" title="Search" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+    <a href="#account" onclick="handleAccountClick(); return false;" title="Account" aria-label="Account"><i class="fa-solid fa-user-plus"></i></a>
+  </nav>
+
   <script src="app.js"></script>
 </body>
 </html>
