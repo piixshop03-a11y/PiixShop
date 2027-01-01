@@ -1,7 +1,7 @@
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx2AhPSSEUcjpFqpuwkShoe4m6IpzeTa396ApvOWYRudYs7UyshjK1afyhEDcDDxeoHKA/exec";
 const FORMSUBMIT_URL = "https://formsubmit.co/ajax/piixshop03@gmail.com";
+const PINTEREST_URL = "https://pin.it/6ITYiS98H";
 
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyBnMHC0yrLvuX8dUkzOtD5w8xWzpKVdTK8",
   authDomain: "piixshop.firebaseapp.com",
@@ -15,12 +15,13 @@ const firebaseConfig = {
 let db = null;
 let auth = null;
 let isSubmitting = false;
+let approvalUnsub = null;
+let activeCategoryFilter = "";
+let offerTimer = null;
 
 try {
   if (typeof firebase !== "undefined" && firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
-    }
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     db = firebase.firestore();
     auth = firebase.auth();
   }
@@ -39,40 +40,62 @@ const INDIAN_LANGUAGES = [
   { code: "sd", label: "سنڌي (Sindhi)", dir: "rtl" }, { code: "ks", label: "कॉशुर / کٲشُر (Kashmiri)", dir: "rtl" }
 ];
 
+function byId(id) { return document.getElementById(id); }
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+function safeJsonParse(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)); }
+  catch { return fallback; }
+}
+function normalizeCategory(raw) { return (raw || "").trim().replace(/\s+/g, " "); }
+function isValidPhone(val) { return /^\+?[0-9]{10,15}$/.test((val || "").replace(/[\s-]/g, "")); }
+
 let state = {
-  projects: JSON.parse(localStorage.getItem("piix_projects_cache") || "[]"),
-  offers: JSON.parse(localStorage.getItem("piix_offers_cache") || "[]"),
-  customCategories: JSON.parse(localStorage.getItem("piix_custom_cats") || "[]"),
-  cart: JSON.parse(localStorage.getItem("piix_cart") || "[]"),
-  notifications: JSON.parse(localStorage.getItem("piix_notifs") || "[]"),
-  account: JSON.parse(localStorage.getItem("piix_account") || '{"uid":"","status":"approved","shopName":"","email":"","whatsapp":"","rulesAccepted":true}'),
+  projects: safeJsonParse("piix_projects_cache", []),
+  offers: safeJsonParse("piix_offers_cache", []),
+  customCategories: safeJsonParse("piix_custom_cats", []),
+  cart: safeJsonParse("piix_cart", []),
+  notifications: safeJsonParse("piix_notifs", []),
+  account: safeJsonParse("piix_account", { uid: "", status: "approved", shopName: "", email: "", whatsapp: "", rulesAccepted: true }),
   notifPref: localStorage.getItem("piix_notif_pref"),
   lang: localStorage.getItem("piix_lang") || "en"
 };
 
-let approvalUnsub = null;
-
-function normalizeCategory(raw) {
-  return (raw || "").trim().replace(/\s+/g, " ");
-}
-function isValidPhone(val) {
-  return /^\+?[0-9]{10,15}$/.test((val || "").replace(/[\s-]/g, ""));
-}
-
 function saveLocalState() {
-  localStorage.setItem("piix_projects_cache", JSON.stringify(state.projects));
-  localStorage.setItem("piix_offers_cache", JSON.stringify(state.offers));
-  localStorage.setItem("piix_custom_cats", JSON.stringify(state.customCategories));
-  localStorage.setItem("piix_cart", JSON.stringify(state.cart));
-  localStorage.setItem("piix_notifs", JSON.stringify(state.notifications));
-  localStorage.setItem("piix_account", JSON.stringify(state.account));
-  localStorage.setItem("piix_lang", state.lang);
+  try {
+    localStorage.setItem("piix_projects_cache", JSON.stringify(state.projects.slice(0, 40)));
+    localStorage.setItem("piix_offers_cache", JSON.stringify(state.offers.slice(0, 15)));
+    localStorage.setItem("piix_custom_cats", JSON.stringify(state.customCategories));
+    localStorage.setItem("piix_cart", JSON.stringify(state.cart));
+    localStorage.setItem("piix_notifs", JSON.stringify(state.notifications.slice(0, 50)));
+    localStorage.setItem("piix_account", JSON.stringify(state.account));
+    localStorage.setItem("piix_lang", state.lang);
+  } catch (e) {
+    console.warn("LOCAL_STORAGE_LIMIT:", e.message);
+  }
+}
+
+function runSplashOnce() {
+  if (sessionStorage.getItem("piix_splash_seen") === "1") return;
+  sessionStorage.setItem("piix_splash_seen", "1");
+  const splash = byId("splashScreen");
+  if (!splash) return;
+  splash.classList.remove("hidden");
+  setTimeout(() => splash.classList.add("hidden"), 2000);
 }
 
 function renderLanguageList() {
-  const box = document.getElementById("indianLangList");
+  const box = byId("indianLangList");
   if (!box) return;
-  box.innerHTML = INDIAN_LANGUAGES.map(l => `<button type="button" class="btn-outline lang-btn ${state.lang === l.code ? "active" : ""}" onclick="setLanguage('${l.code}')">${l.label}</button>`).join("");
+  box.innerHTML = INDIAN_LANGUAGES.map(l =>
+    `<button type="button" class="btn-outline lang-btn ${state.lang === l.code ? "active" : ""}" onclick="setLanguage('${l.code}')">${escapeHtml(l.label)}</button>`
+  ).join("");
 }
 function applyLanguage() {
   const found = INDIAN_LANGUAGES.find(l => l.code === state.lang) || INDIAN_LANGUAGES[0];
@@ -99,7 +122,7 @@ function renderRoute() {
   const [page, param] = rawHash.split("/");
   const decodedParam = param ? decodeURIComponent(param) : null;
   document.querySelectorAll(".page-view").forEach(el => el.classList.add("hidden"));
-  (document.getElementById(`page-${page}`) || document.getElementById("page-home")).classList.remove("hidden");
+  (byId(`page-${page}`) || byId("page-home"))?.classList.remove("hidden");
   if (page === "home" || !page) renderHome();
   if (page === "product" && decodedParam) renderProductDetail(decodedParam);
   if (page === "shop" && decodedParam) renderShopPage(decodedParam);
@@ -113,21 +136,21 @@ function renderRoute() {
 window.addEventListener("hashchange", renderRoute);
 
 document.addEventListener("DOMContentLoaded", () => {
+  runSplashOnce();
   applyLanguage();
   restorePublishDraft();
   bindPublishDraftListeners();
   renderAllCategoriesUI();
   if (localStorage.getItem("piix_drawer_open") === "1") toggleDrawer(true);
-  if (state.notifPref === null) document.getElementById("notifPromptModal").classList.remove("hidden");
+  if (state.notifPref === null) byId("notifPromptModal")?.classList.remove("hidden");
+
   if (auth) {
     auth.onAuthStateChanged(user => {
       if (user) {
         state.account.uid = user.uid;
         state.account.email = user.email || state.account.email;
         state.account.status = "approved";
-        if (!state.account.shopName && user.email) {
-          state.account.shopName = user.email.split("@")[0];
-        }
+        if (!state.account.shopName && user.email) state.account.shopName = user.email.split("@")[0];
         saveLocalState();
         listenAccountApproval(user.uid);
       } else {
@@ -139,28 +162,38 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   listenLiveProjects();
   listenLiveOffers();
+  startOfferAutoScroll();
   renderRoute();
 });
 
 function getVisibleProjects() { return state.projects.filter(p => !p.hidden); }
 
 function toggleSearchBar(forceState = null) {
-  const panel = document.getElementById("searchBarPanel");
+  const panel = byId("searchBarPanel");
+  if (!panel) return;
   const shouldOpen = forceState !== null ? forceState : panel.classList.contains("hidden");
   panel.classList.toggle("hidden", !shouldOpen);
-  if (shouldOpen) document.getElementById("globalSearchInput").focus();
+  if (shouldOpen) byId("globalSearchInput")?.focus();
 }
 function runSearchQuery(q) {
-  const box = document.getElementById("searchResultsBox");
+  const box = byId("searchResultsBox");
+  if (!box) return;
   const query = (q || "").trim().toLowerCase();
   if (!query) { box.classList.add("hidden"); box.innerHTML = ""; return; }
-  const matches = getVisibleProjects().filter(p => (p.title || "").toLowerCase().includes(query) || (p.shop || "").toLowerCase().includes(query) || (p.category || "").toLowerCase().includes(query));
-  box.innerHTML = matches.length ? matches.map(p => `<div class="search-result-item" onclick="selectSearchedProject('${p.id}')"><span>${p.title}</span><strong>₹${p.price}</strong></div>`).join("") : `<div class="search-result-item">No matching projects</div>`;
+  const matches = getVisibleProjects().filter(p =>
+    (p.title || "").toLowerCase().includes(query) ||
+    (p.shop || "").toLowerCase().includes(query) ||
+    (p.category || "").toLowerCase().includes(query)
+  );
+  box.innerHTML = matches.length
+    ? matches.map(p => `<div class="search-result-item" onclick="selectSearchedProject('${escapeHtml(p.id)}')"><span>${escapeHtml(p.title)}</span><strong>₹${Number(p.price || 0)}</strong></div>`).join("")
+    : `<div class="search-result-item">No matching projects</div>`;
   box.classList.remove("hidden");
 }
 function selectSearchedProject(id) {
-  document.getElementById("globalSearchInput").value = "";
-  document.getElementById("searchResultsBox").classList.add("hidden");
+  const input = byId("globalSearchInput");
+  if (input) input.value = "";
+  byId("searchResultsBox")?.classList.add("hidden");
   toggleSearchBar(false);
   navigateTo("product", id);
 }
@@ -175,7 +208,7 @@ function getAllCategories() {
   });
   return [...map.values()];
 }
-function makeCatArt(name) { return `https://via.placeholder.com/100/4a0e17/ffffff?text=${encodeURIComponent(name.slice(0, 8))}`; }
+function makeCatArt(name) { return `https://via.placeholder.com/120/4a0e17/ffffff?text=${encodeURIComponent((name || "Item").slice(0, 8))}`; }
 function renderAllCategoriesUI() {
   renderCategoriesGrid("drawerCategoriesGrid");
   renderCategoriesGrid("allCategoriesPageGrid");
@@ -183,95 +216,201 @@ function renderAllCategoriesUI() {
   renderCategoryStrip("detailCategoryStrip");
 }
 function renderCategoriesGrid(id) {
-  const el = document.getElementById(id);
+  const el = byId(id);
   if (!el) return;
   const cats = getAllCategories();
-  el.innerHTML = cats.length ? cats.map(c => `<div class="cat-square-item" onclick="filterByCategory('${encodeURIComponent(c)}')"><img src="${makeCatArt(c)}" alt="${c}" loading="lazy" /><span>${c}</span></div>`).join("") : `<div style="grid-column:1/-1;font-size:0.8rem;color:#666;">No categories yet</div>`;
+  el.innerHTML = cats.length
+    ? cats.map(c => `<div class="cat-square-item" onclick="filterByCategory('${encodeURIComponent(c)}')"><img src="${makeCatArt(c)}" alt="${escapeHtml(c)}" loading="lazy" /><span>${escapeHtml(c)}</span></div>`).join("")
+    : `<div style="grid-column:1/-1;font-size:0.8rem;color:#666;">No categories yet</div>`;
 }
 function renderCategoryStrip(id) {
-  const el = document.getElementById(id);
+  const el = byId(id);
   if (!el) return;
-  el.innerHTML = getAllCategories().map(c => `<div class="cat-square-item" onclick="filterByCategory('${encodeURIComponent(c)}')"><img src="${makeCatArt(c)}" alt="${c}" loading="lazy" /><span>${c}</span></div>`).join("");
+  const cats = getAllCategories().slice(0, 14);
+  el.innerHTML = cats.map(c => `<div class="cat-square-item" onclick="filterByCategory('${encodeURIComponent(c)}')"><img src="${makeCatArt(c)}" alt="${escapeHtml(c)}" loading="lazy" /><span>${escapeHtml(c)}</span></div>`).join("");
 }
 function filterByCategory(encodedCat) {
-  const cat = decodeURIComponent(encodedCat).toLowerCase();
+  activeCategoryFilter = decodeURIComponent(encodedCat).trim().toLowerCase();
   navigateTo("home");
-  const list = getVisibleProjects().filter(p => normalizeCategory(p.category).toLowerCase() === cat);
-  document.getElementById("homeGridTop").innerHTML = list.length ? list.map(renderProjectCard).join("") : `<div class="empty-state" style="grid-column:1/-1;">No projects in this category.</div>`;
 }
 
 function listenLiveProjects() {
   if (!db) return;
   db.collection("projects").orderBy("createdAt", "desc").onSnapshot(snap => {
-    state.projects = snap.docs.map(doc => ({ hidden: false, stock: "in_stock", ...doc.data(), id: doc.id }));
+    state.projects = snap.docs.map(doc => {
+      const data = doc.data() || {};
+      return { ...data, id: doc.id, hidden: Boolean(data.hidden), stock: data.stock || "in_stock" };
+    });
     saveLocalState();
     renderAllCategoriesUI();
     renderRoute();
-  });
+  }, err => console.error("PROJECTS_SNAP_ERR:", err));
 }
 function listenLiveOffers() {
   if (!db) return;
   db.collection("offers").orderBy("expiresAt", "desc").onSnapshot(snap => {
     const now = Date.now();
-    state.offers = snap.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(o => o.expiresAt > now);
+    state.offers = snap.docs.map(doc => ({ ...(doc.data() || {}), id: doc.id })).filter(o => o.expiresAt > now);
     saveLocalState();
     renderOffers();
-  });
+  }, err => console.error("OFFERS_SNAP_ERR:", err));
+}
+
+function startOfferAutoScroll() {
+  if (offerTimer) clearInterval(offerTimer);
+  offerTimer = setInterval(() => {
+    const track = byId("offerTrack");
+    if (!track || track.scrollWidth <= track.clientWidth) return;
+    if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 4) track.scrollLeft = 0;
+    else track.scrollLeft += track.clientWidth * 0.5;
+  }, 4500);
 }
 
 function setNotificationPref(allow) {
   state.notifPref = allow ? "on" : "off";
   localStorage.setItem("piix_notif_pref", state.notifPref);
-  document.getElementById("notifPromptModal").classList.add("hidden");
+  byId("notifPromptModal")?.classList.add("hidden");
   if (allow && "Notification" in window) Notification.requestPermission();
 }
-function showTopAlert(msg) { const b = document.getElementById("topAlertBanner"); document.getElementById("topAlertText").textContent = msg; b.classList.remove("hidden"); setTimeout(() => b.classList.add("hidden"), 5000); }
-function closeTopAlert() { document.getElementById("topAlertBanner").classList.add("hidden"); }
-function pushNotification(text) { state.notifications.unshift({ text, time: new Date().toLocaleString() }); saveLocalState(); updateBadges(); if (state.notifPref === "on") showTopAlert(text); }
-function updateBadges() { document.getElementById("cartBadge").textContent = state.cart.length; const nBadge = document.getElementById("notifBadge"); nBadge.textContent = state.notifications.length; nBadge.classList.toggle("hidden", state.notifications.length === 0); }
-function toggleDrawer(forceState = null) { const drawer = document.getElementById("sideDrawer"); const open = forceState !== null ? forceState : !drawer.classList.contains("open"); drawer.classList.toggle("open", open); document.getElementById("drawerBackdrop").classList.toggle("hidden", !open); localStorage.setItem("piix_drawer_open", open ? "1" : "0"); }
+function showTopAlert(msg) {
+  const b = byId("topAlertBanner");
+  const t = byId("topAlertText");
+  if (!b || !t) return;
+  t.textContent = msg;
+  b.classList.remove("hidden");
+  setTimeout(() => b.classList.add("hidden"), 4500);
+}
+function closeTopAlert() { byId("topAlertBanner")?.classList.add("hidden"); }
+function pushNotification(text) {
+  state.notifications.unshift({ text, time: new Date().toLocaleString() });
+  saveLocalState();
+  updateBadges();
+  if (state.notifPref === "on") showTopAlert(text);
+}
+function updateBadges() {
+  const cBadge = byId("cartBadge");
+  const nBadge = byId("notifBadge");
+  if (cBadge) cBadge.textContent = state.cart.length;
+  if (nBadge) {
+    nBadge.textContent = state.notifications.length;
+    nBadge.classList.toggle("hidden", state.notifications.length === 0);
+  }
+}
+function toggleDrawer(forceState = null) {
+  const drawer = byId("sideDrawer");
+  if (!drawer) return;
+  const open = forceState !== null ? forceState : !drawer.classList.contains("open");
+  drawer.classList.toggle("open", open);
+  byId("drawerBackdrop")?.classList.toggle("hidden", !open);
+  localStorage.setItem("piix_drawer_open", open ? "1" : "0");
+}
 
 function renderOffers() {
-  const track = document.getElementById("offerTrack");
-  if (!state.offers.length) { track.innerHTML = `<div class="empty-state" style="width:100%;padding:16px;">No active offer posts.</div>`; return; }
-  track.innerHTML = state.offers.map((o, i) => `<div class="offer-card"><img src="${o.image}" alt="${o.title || 'Offer'}" loading="lazy" /><div class="offer-meta">Day ${i + 1} • ${o.duration}h</div></div>`).join("");
+  const track = byId("offerTrack");
+  if (!track) return;
+  if (!state.offers.length) { track.innerHTML = `<div class="empty-state" style="width:100%;padding:14px;">No active offer posts.</div>`; return; }
+  track.innerHTML = state.offers.map((o, i) =>
+    `<div class="offer-card"><img src="${escapeHtml(o.image)}" alt="${escapeHtml(o.title || "Offer")}" loading="lazy" /><div class="offer-meta">Day ${i + 1} • ${Number(o.duration || 24)}h</div></div>`
+  ).join("");
 }
 function renderProjectCard(p) {
   const stock = p.stock === "sold" ? "sold" : "in_stock";
-  return `<div class="product-card" onclick="navigateTo('product','${p.id}')"><img src="${p.images[0]}" alt="${p.title}" loading="lazy" /><span class="stock-tag ${stock}">${stock === "sold" ? "Sold" : "In Stock"}</span><div class="product-title">${p.title}</div><div class="product-price">₹${p.price}</div></div>`;
+  const thumb = (p.images && p.images[0]) || makeCatArt(p.category || "Item");
+  return `<div class="product-card" onclick="navigateTo('product','${escapeHtml(p.id)}')">
+    <img src="${escapeHtml(thumb)}" alt="${escapeHtml(p.title)}" loading="lazy" />
+    <span class="stock-tag ${stock}">${stock === "sold" ? "Sold" : "In Stock"}</span>
+    <div class="product-title">${escapeHtml(p.title)}</div>
+    <div class="product-price">₹${Number(p.price || 0)}</div>
+  </div>`;
 }
 function renderHome() {
   renderOffers();
-  const visible = getVisibleProjects();
-  const topCount = window.innerWidth >= 900 ? 28 : 12;
-  const topGrid = document.getElementById("homeGridTop");
-  const bottomGrid = document.getElementById("homeGridBottom");
-  const emptyNotice = document.getElementById("emptyProjectsNotice");
-  if (!visible.length) { topGrid.innerHTML = ""; bottomGrid.innerHTML = ""; emptyNotice.classList.remove("hidden"); return; }
-  emptyNotice.classList.add("hidden");
+  const baseList = getVisibleProjects();
+  const visible = activeCategoryFilter
+    ? baseList.filter(p => normalizeCategory(p.category).toLowerCase() === activeCategoryFilter)
+    : baseList;
+  const topCount = window.innerWidth >= 900 ? 20 : 8;
+  const topGrid = byId("homeGridTop");
+  const bottomGrid = byId("homeGridBottom");
+  const emptyNotice = byId("emptyProjectsNotice");
+  if (!topGrid || !bottomGrid) return;
+  if (!visible.length) { topGrid.innerHTML = ""; bottomGrid.innerHTML = ""; emptyNotice?.classList.remove("hidden"); return; }
+  emptyNotice?.classList.add("hidden");
   topGrid.innerHTML = visible.slice(0, topCount).map(renderProjectCard).join("");
   bottomGrid.innerHTML = visible.slice(topCount).map(renderProjectCard).join("");
 }
 function renderProductDetail(id) {
   const p = state.projects.find(x => x.id === id);
-  const c = document.getElementById("productDetailContainer");
+  const c = byId("productDetailContainer");
+  if (!c) return;
   if (!p) { c.innerHTML = "<p>Project not found.</p>"; return; }
-  c.innerHTML = `<div class="detail-images-slider">${p.images.map(src => `<img src="${src}" loading="lazy" />`).join("")}</div><h2>${p.title}</h2><span class="stock-tag ${p.stock === "sold" ? "sold" : "in_stock"}">${p.stock === "sold" ? "Sold" : "In Stock"}</span><p>${p.details}</p><div style="font-size:1.3rem;font-weight:bold;color:#4a0e17;">₹${p.price}</div><div class="detail-actions-row"><div class="action-group-left"><button type="button" class="action-btn" onclick="addToCart('${p.id}')">Cart</button><button type="button" class="action-btn" onclick="openShareModal('${p.title}')">Share</button><a class="action-btn" href="https://wa.me/${(p.whatsapp || "").replace(/\D/g,'')}" target="_blank" rel="noopener">WhatsApp</a></div><div class="star-rating" id="starBox">${[1,2,3,4,5].map(n => `<span onclick="rateProject('${p.id}',${n})"><i class="fa-solid fa-star"></i></span>`).join("")}</div></div><div class="shop-center-link" onclick="navigateTo('shop','${encodeURIComponent(p.shop)}')">${p.shop}</div>`;
+  const imgs = p.images && p.images.length ? p.images : [makeCatArt(p.category || "Item")];
+  const waDigits = (p.whatsapp || "").replace(/\D/g, "");
+  c.innerHTML = `
+    <div class="detail-images-slider">${imgs.map(src => `<img src="${escapeHtml(src)}" loading="lazy" />`).join("")}</div>
+    <h2>${escapeHtml(p.title)}</h2>
+    <span class="stock-tag ${p.stock === "sold" ? "sold" : "in_stock"}">${p.stock === "sold" ? "Sold" : "In Stock"}</span>
+    <p>${escapeHtml(p.details)}</p>
+    <div style="font-size:1.3rem;font-weight:bold;color:#4a0e17;">₹${Number(p.price || 0)}</div>
+    <div class="detail-actions-row">
+      <div class="action-group-left">
+        <button type="button" class="action-btn" onclick="addToCart('${escapeHtml(p.id)}')">Cart</button>
+        <button type="button" class="action-btn" onclick="openShareModal('${escapeHtml(p.title)}')">Share</button>
+        <a class="action-btn" href="https://wa.me/${encodeURIComponent(waDigits)}" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+      <div class="star-rating" id="starBox">${[1,2,3,4,5].map(n => `<span onclick="rateProject('${escapeHtml(p.id)}',${n})"><i class="fa-solid fa-star"></i></span>`).join("")}</div>
+    </div>
+    <div class="shop-center-link" onclick="navigateTo('shop','${encodeURIComponent(p.shop || "")}')">${escapeHtml(p.shop)}</div>
+  `;
 }
-function addToCart(id) { const p = state.projects.find(x => x.id === id); if (p && !state.cart.some(c => c.id === id)) { state.cart.push(p); saveLocalState(); updateBadges(); showTopAlert("Added to cart."); } }
-function rateProject(id, stars) { document.querySelectorAll("#starBox span").forEach((el, i) => el.classList.toggle("active", i < stars)); showTopAlert(`Rated ${stars} stars.`); }
-function openShareModal(title) { const u = encodeURIComponent(location.href), t = encodeURIComponent(title); document.getElementById("shareButtonsContainer").innerHTML = `<a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i></a><a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i></a><a href="https://t.me/share/url?url=${u}&text=${t}" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i></a><a href="https://twitter.com/intent/tweet?text=${t}&url=${u}" target="_blank" rel="noopener"><i class="fa-brands fa-x-twitter"></i></a>`; document.getElementById("shareModal").classList.remove("hidden"); }
-function closeShareModal() { document.getElementById("shareModal").classList.add("hidden"); }
+function addToCart(id) {
+  const p = state.projects.find(x => x.id === id);
+  if (p && !state.cart.some(c => c.id === id)) { state.cart.push(p); saveLocalState(); updateBadges(); showTopAlert("Added to cart."); }
+}
+function rateProject(id, stars) {
+  document.querySelectorAll("#starBox span").forEach((el, i) => el.classList.toggle("active", i < stars));
+  showTopAlert(`Rated ${stars} stars.`);
+}
+function openShareModal(title) {
+  const u = encodeURIComponent(location.href);
+  const t = encodeURIComponent(title);
+  const box = byId("shareButtonsContainer");
+  if (box) {
+    box.innerHTML = `
+      <a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i></a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener"><i class="fa-brands fa-facebook"></i></a>
+      <a href="${PINTEREST_URL}" target="_blank" rel="noopener"><i class="fa-brands fa-pinterest"></i></a>
+      <a href="https://t.me/share/url?url=${u}&text=${t}" target="_blank" rel="noopener"><i class="fa-brands fa-telegram"></i></a>
+      <a href="https://twitter.com/intent/tweet?text=${t}&url=${u}" target="_blank" rel="noopener"><i class="fa-brands fa-x-twitter"></i></a>
+    `;
+  }
+  byId("shareModal")?.classList.remove("hidden");
+}
+function closeShareModal() { byId("shareModal")?.classList.add("hidden"); }
 
 function canManageProject(project) {
   const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
   return Boolean(uid && project.ownerUid === uid);
 }
 function renderShopPage(shopName) {
-  document.getElementById("shopPageTitle").textContent = `${shopName} Projects`;
+  const titleEl = byId("shopPageTitle");
+  const gridEl = byId("shopProjectsGrid");
+  if (titleEl) titleEl.textContent = `${shopName} Projects`;
+  if (!gridEl) return;
   const list = state.projects.filter(p => p.shop === shopName && (canManageProject(p) || !p.hidden));
-  document.getElementById("shopProjectsGrid").innerHTML = list.length
-    ? list.map(p => `<div class="shop-mini-row ${p.hidden ? "is-hidden" : ""}"><img class="shop-mini-thumb" src="${p.images[0]}" alt="${p.title}" loading="lazy" onclick="navigateTo('product','${p.id}')" /><div class="shop-mini-info" onclick="navigateTo('product','${p.id}')"><div class="shop-mini-title">${p.title}</div><div class="shop-mini-meta">₹${p.price} • ${p.stock === "sold" ? "Sold" : "In Stock"} • ${p.hidden ? "Hidden" : "Live"}</div></div>${canManageProject(p) ? `<div class="shop-mini-actions"><button type="button" class="mini-btn" onclick="editPriceAndStock('${p.id}')">Edit Price/Stock</button><button type="button" class="mini-btn" onclick="toggleProjectHidden('${p.id}', ${!p.hidden})">${p.hidden ? "Unhide" : "Hide"}</button><button type="button" class="mini-btn danger" onclick="removeProjectPost('${p.id}')">Remove</button></div>` : ""}</div>`).join("")
+  gridEl.innerHTML = list.length
+    ? list.map(p => `<div class="shop-mini-row">
+        <img class="shop-mini-thumb" src="${escapeHtml((p.images && p.images[0]) || makeCatArt(p.category || "Item"))}" alt="${escapeHtml(p.title)}" loading="lazy" onclick="navigateTo('product','${escapeHtml(p.id)}')" />
+        <div class="shop-mini-info" onclick="navigateTo('product','${escapeHtml(p.id)}')">
+          <div><strong>${escapeHtml(p.title)}</strong></div>
+          <div>₹${Number(p.price || 0)} • ${p.stock === "sold" ? "Sold" : "In Stock"} • ${p.hidden ? "Hidden" : "Live"}</div>
+        </div>
+        ${canManageProject(p) ? `<div class="shop-mini-actions">
+          <button type="button" class="mini-btn" onclick="editPriceAndStock('${escapeHtml(p.id)}')">Edit Price/Stock</button>
+          <button type="button" class="mini-btn" onclick="toggleProjectHidden('${escapeHtml(p.id)}', ${!p.hidden})">${p.hidden ? "Unhide" : "Hide"}</button>
+          <button type="button" class="mini-btn danger" onclick="removeProjectPost('${escapeHtml(p.id)}')">Remove</button>
+        </div>` : ""}
+      </div>`).join("")
     : `<p style="padding:12px;">No posts found for this shop.</p>`;
 }
 
@@ -283,8 +422,7 @@ async function editPriceAndStock(id) {
   const newPrice = Number(newPriceStr);
   if (!newPrice || newPrice <= 0) return alert("Invalid price.");
   const nextStock = target.stock === "sold" ? "in_stock" : "sold";
-  const toggleStock = confirm(`Current stock: ${target.stock === "sold" ? "Sold" : "In Stock"}. Switch to ${nextStock === "sold" ? "Sold" : "In Stock"}?`);
-  const stockVal = toggleStock ? nextStock : (target.stock || "in_stock");
+  const stockVal = confirm(`Switch stock to ${nextStock === "sold" ? "Sold" : "In Stock"}?`) ? nextStock : (target.stock || "in_stock");
   target.price = newPrice;
   target.stock = stockVal;
   if (db) await db.collection("projects").doc(id).update({ price: newPrice, stock: stockVal });
@@ -292,7 +430,6 @@ async function editPriceAndStock(id) {
   renderRoute();
   showTopAlert("Updated price/stock.");
 }
-
 async function toggleProjectHidden(id, nextHidden) {
   const target = state.projects.find(p => p.id === id);
   if (!target || !canManageProject(target)) return;
@@ -301,7 +438,7 @@ async function toggleProjectHidden(id, nextHidden) {
   saveLocalState();
   renderAllCategoriesUI();
   renderRoute();
-  showTopAlert(nextHidden ? "Post hidden from home page." : "Post visible on home page.");
+  showTopAlert(nextHidden ? "Post hidden." : "Post visible.");
 }
 async function removeProjectPost(id) {
   const target = state.projects.find(p => p.id === id);
@@ -316,59 +453,74 @@ async function removeProjectPost(id) {
 }
 
 function switchAuthTab(tab) {
-  document.getElementById("tabLoginBtn").classList.toggle("active", tab === "login");
-  document.getElementById("tabSignupBtn").classList.toggle("active", tab === "signup");
-  document.getElementById("authLoginForm").classList.toggle("hidden", tab !== "login");
-  document.getElementById("authSignupForm").classList.toggle("hidden", tab !== "signup");
+  byId("tabLoginBtn")?.classList.toggle("active", tab === "login");
+  byId("tabSignupBtn")?.classList.toggle("active", tab === "signup");
+  byId("authLoginForm")?.classList.toggle("hidden", tab !== "login");
+  byId("authSignupForm")?.classList.toggle("hidden", tab !== "signup");
 }
 async function handleAuthLogin(e) {
   e.preventDefault();
   if (!auth) return alert("Configure Firebase Auth first.");
-  const btn = document.getElementById("loginBtn");
-  btn.disabled = true;
+  const btn = byId("loginBtn");
+  const email = byId("loginEmail")?.value.trim() || "";
+  const password = byId("loginPassword")?.value || "";
+  if (btn) btn.disabled = true;
   try {
-    const cred = await auth.signInWithEmailAndPassword(loginEmail.value.trim(), loginPassword.value);
+    const cred = await auth.signInWithEmailAndPassword(email, password);
     state.account.uid = cred.user.uid;
-    state.account.email = cred.user.email;
+    state.account.email = cred.user.email || email;
     state.account.status = "approved";
-    if (!state.account.shopName && cred.user.email) {
-      state.account.shopName = cred.user.email.split("@")[0];
-    }
+    if (!state.account.shopName && cred.user.email) state.account.shopName = cred.user.email.split("@")[0];
     saveLocalState();
     listenAccountApproval(cred.user.uid);
     renderAccountStep();
-  } catch (err) { alert(err.message); }
-  finally { btn.disabled = false; }
+  } catch (err) {
+    console.error("LOGIN_ERR:", err);
+    alert(err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 async function handleAuthSignup(e) {
   e.preventDefault();
   if (!auth) return alert("Configure Firebase Auth first.");
-  const shopName = signupShopName.value.trim(), email = signupEmail.value.trim(), whatsapp = signupWhatsapp.value.trim(), pass = signupPassword.value;
+  const shopName = byId("signupShopName")?.value.trim() || "";
+  const email = byId("signupEmail")?.value.trim() || "";
+  const whatsapp = byId("signupWhatsapp")?.value.trim() || "";
+  const pass = byId("signupPassword")?.value || "";
   if (!isValidPhone(whatsapp)) return alert("Enter a valid WhatsApp number (10-15 digits).");
-  const btn = document.getElementById("signupBtn");
-  btn.disabled = true;
+  const btn = byId("signupBtn");
+  if (btn) btn.disabled = true;
   try {
     const cred = await auth.createUserWithEmailAndPassword(email, pass);
     state.account = { uid: cred.user.uid, status: "approved", shopName, email, whatsapp, rulesAccepted: true };
     if (db) await db.collection("retailers").doc(cred.user.uid).set({ shopName, email, whatsapp, status: "approved", createdAt: Date.now() }, { merge: true });
+    const fd = new FormData();
+    fd.append("shopName", shopName); fd.append("email", email); fd.append("whatsapp", whatsapp);
+    try { await fetch(GOOGLE_SCRIPT_URL, { method: "POST", mode: "no-cors", body: fd }); } catch {}
+    try { await fetch(FORMSUBMIT_URL, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ _subject: "New PIIXSHOP Account", shopName, email, whatsapp }) }); } catch {}
     saveLocalState();
     listenAccountApproval(cred.user.uid);
     renderAccountStep();
-  } catch (err) { alert(err.message); }
-  finally { btn.disabled = false; }
+  } catch (err) {
+    console.error("SIGNUP_ERR:", err);
+    alert(err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 async function handleLogout() {
   if (auth) await auth.signOut();
+  if (approvalUnsub) { approvalUnsub(); approvalUnsub = null; }
   state.account = { uid: "", status: "approved", shopName: "", email: "", whatsapp: "", rulesAccepted: true };
   saveLocalState();
   renderAccountStep();
 }
 
-function handleAccountClick() { navigateTo("account"); }
 function renderAccountStep() {
-  ["accountAuthStep","accountRulesStep","accountFormStep","accountThankYouStep","accountPublishStep"].forEach(id => document.getElementById(id).classList.add("hidden"));
+  ["accountAuthStep","accountRulesStep","accountFormStep","accountThankYouStep","accountPublishStep"].forEach(id => byId(id)?.classList.add("hidden"));
   const loggedIn = auth ? Boolean(auth.currentUser) : Boolean(state.account.uid);
-  if (!loggedIn) { document.getElementById("accountAuthStep").classList.remove("hidden"); return; }
+  if (!loggedIn) { byId("accountAuthStep")?.classList.remove("hidden"); return; }
 
   const email = (auth && auth.currentUser ? auth.currentUser.email : state.account.email) || "";
   const shopName = state.account.shopName || (email ? email.split("@")[0] : "Retailer");
@@ -376,80 +528,53 @@ function renderAccountStep() {
   state.account.shopName = shopName;
   saveLocalState();
 
-  document.getElementById("accountPublishStep").classList.remove("hidden");
-  document.getElementById("activeAccountInfo").textContent = `${shopName} (${email})`;
-  if (!document.getElementById("pubShop").value) document.getElementById("pubShop").value = shopName;
-  if (!document.getElementById("pubWhatsapp").value) document.getElementById("pubWhatsapp").value = state.account.whatsapp || "";
+  byId("accountPublishStep")?.classList.remove("hidden");
+  const info = byId("activeAccountInfo");
+  if (info) info.textContent = `${shopName} (${email})`;
+  const pubShop = byId("pubShop");
+  const pubWa = byId("pubWhatsapp");
+  if (pubShop && !pubShop.value) pubShop.value = shopName;
+  if (pubWa && !pubWa.value) pubWa.value = state.account.whatsapp || "";
 }
-function proceedToAccountForm() {
-  state.account.rulesAccepted = true;
-  state.account.status = "approved";
-  saveLocalState();
-  renderAccountStep();
-}
-
 function listenAccountApproval(uid) {
   if (approvalUnsub) approvalUnsub();
   if (!db || !uid) return;
   approvalUnsub = db.collection("retailers").doc(uid).onSnapshot(doc => {
-    state.account.status = "approved";
     if (doc.exists) {
-      const data = doc.data();
+      const data = doc.data() || {};
       state.account.shopName = data.shopName || state.account.shopName;
       state.account.whatsapp = data.whatsapp || state.account.whatsapp;
+      saveLocalState();
     }
-    saveLocalState();
-    if ((window.location.hash || "").startsWith("#account")) renderAccountStep();
-  });
-}
-async function checkApprovalNow() {
-  const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-  state.account.status = "approved";
-  if (db && uid) {
-    const doc = await db.collection("retailers").doc(uid).get();
-    if (doc.exists) {
-      state.account.shopName = doc.data().shopName || state.account.shopName;
-      state.account.whatsapp = doc.data().whatsapp || state.account.whatsapp;
-    }
-  }
-  saveLocalState();
-  renderAccountStep();
-}
-
-async function submitRetailerForm(e) {
-  e.preventDefault();
-  if (isSubmitting) return;
-  const shopName = regShopName.value.trim(), email = regEmail.value.trim(), whatsapp = regWhatsapp.value.trim();
-  if (!isValidPhone(whatsapp)) return alert("Enter a valid WhatsApp number (10-15 digits).");
-  isSubmitting = true;
-  const btn = document.getElementById("regSubmitBtn");
-  btn.disabled = true;
-  const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-  const fd = new FormData(); fd.append("shopName", shopName); fd.append("email", email); fd.append("whatsapp", whatsapp); fd.append("status", "approved");
-  try { await fetch(GOOGLE_SCRIPT_URL, { method: "POST", mode: "no-cors", body: fd }); } catch {}
-  try { await fetch(FORMSUBMIT_URL, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ _subject: "New PIIXSHOP Account", shopName, email, whatsapp, status: "approved" }) }); } catch {}
-  if (db && uid) await db.collection("retailers").doc(uid).set({ shopName, email, whatsapp, status: "approved", createdAt: Date.now() }, { merge: true });
-  state.account = { ...state.account, status: "approved", shopName, email, whatsapp };
-  saveLocalState();
-  pushNotification(`Account active: ${shopName}`);
-  isSubmitting = false;
-  btn.disabled = false;
-  renderAccountStep();
+  }, err => console.error("RETAILER_SNAP_ERR:", err));
 }
 
 function switchPublishTab(tab) {
-  document.getElementById("tabProjectBtn").classList.toggle("active", tab === "project");
-  document.getElementById("tabOfferBtn").classList.toggle("active", tab === "offer");
-  document.getElementById("publishProjectForm").classList.toggle("hidden", tab !== "project");
-  document.getElementById("publishOfferForm").classList.toggle("hidden", tab !== "offer");
+  byId("tabProjectBtn")?.classList.toggle("active", tab === "project");
+  byId("tabOfferBtn")?.classList.toggle("active", tab === "offer");
+  byId("publishProjectForm")?.classList.toggle("hidden", tab !== "project");
+  byId("publishOfferForm")?.classList.toggle("hidden", tab !== "offer");
 }
 const DRAFT_FIELDS = ["pubShop", "pubTitle", "pubPrice", "pubCategory", "pubDetails", "pubWhatsapp", "pubLocation", "offerTitle"];
-function bindPublishDraftListeners() { DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); if (!el) return; el.addEventListener("input", () => { const d = JSON.parse(localStorage.getItem("piix_pub_draft") || "{}"); d[id] = el.value; localStorage.setItem("piix_pub_draft", JSON.stringify(d)); }); }); }
-function restorePublishDraft() { const d = JSON.parse(localStorage.getItem("piix_pub_draft") || "{}"); DRAFT_FIELDS.forEach(id => { const el = document.getElementById(id); if (el && d[id] !== undefined) el.value = d[id]; }); }
+function bindPublishDraftListeners() {
+  DRAFT_FIELDS.forEach(id => {
+    const el = byId(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      const d = safeJsonParse("piix_pub_draft", {});
+      d[id] = el.value;
+      localStorage.setItem("piix_pub_draft", JSON.stringify(d));
+    });
+  });
+}
+function restorePublishDraft() {
+  const d = safeJsonParse("piix_pub_draft", {});
+  DRAFT_FIELDS.forEach(id => { const el = byId(id); if (el && d[id] !== undefined) el.value = d[id]; });
+}
 function clearPublishDraft() { localStorage.removeItem("piix_pub_draft"); }
 
 function limitFiles(input, max) { if (input.files.length > max) { alert(`Max ${max} images allowed.`); input.value = ""; } }
-function compressImageFile(file, maxWidth = 800, quality = 0.78) {
+function compressImageFile(file, maxWidth = 560, quality = 0.65) {
   return new Promise(resolve => {
     const img = new Image();
     const reader = new FileReader();
@@ -470,49 +595,102 @@ function compressImageFile(file, maxWidth = 800, quality = 0.78) {
 async function publishProject(e) {
   e.preventDefault();
   if (isSubmitting) return;
-  const whatsapp = pubWhatsapp.value.trim();
+  const whatsapp = byId("pubWhatsapp")?.value.trim() || "";
   if (!isValidPhone(whatsapp)) return alert("Enter a valid WhatsApp number (10-15 digits).");
   isSubmitting = true;
-  const btn = document.getElementById("publishProjectBtn");
-  btn.disabled = true;
+  const btn = byId("publishProjectBtn");
+  if (btn) btn.disabled = true;
   try {
-    const cat = normalizeCategory(pubCategory.value);
+    const cat = normalizeCategory(byId("pubCategory")?.value || "");
     if (cat && !state.customCategories.some(c => c.toLowerCase() === cat.toLowerCase())) state.customCategories.push(cat);
-    const files = [...pubImages.files].slice(0, 3);
-    const imgs = files.length ? await Promise.all(files.map(f => compressImageFile(f, 800, 0.78))) : [makeCatArt(cat || "Item")];
+    const files = [...(byId("pubImages")?.files || [])].slice(0, 3);
+    const imgs = files.length ? await Promise.all(files.map(f => compressImageFile(f, 560, 0.65))) : [makeCatArt(cat || "Item")];
     const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-    const project = { id: "p_" + Date.now(), ownerUid: uid, ownerEmail: (state.account.email || "").toLowerCase(), shop: pubShop.value.trim(), title: pubTitle.value.trim(), price: Number(pubPrice.value), category: cat, stock: pubStock.value, details: pubDetails.value.trim(), whatsapp, location: pubLocation.value.trim(), images: imgs, hidden: false, createdAt: Date.now() };
-    if (db) await db.collection("projects").add(project);
-    else state.projects.unshift(project);
+    const project = {
+      ownerUid: uid,
+      ownerEmail: (state.account.email || "").toLowerCase(),
+      shop: byId("pubShop")?.value.trim() || "",
+      title: byId("pubTitle")?.value.trim() || "",
+      price: Number(byId("pubPrice")?.value || 0),
+      category: cat,
+      stock: byId("pubStock")?.value || "in_stock",
+      details: byId("pubDetails")?.value.trim() || "",
+      whatsapp,
+      location: byId("pubLocation")?.value.trim() || "",
+      images: imgs,
+      hidden: false,
+      createdAt: Date.now()
+    };
+    if (db) {
+      const ref = await db.collection("projects").add(project);
+      state.projects.unshift({ ...project, id: ref.id });
+    } else {
+      state.projects.unshift({ ...project, id: "p_" + Date.now() });
+    }
     saveLocalState();
     clearPublishDraft();
     renderAllCategoriesUI();
     pushNotification(`New project live: ${project.title}`);
     e.target.reset();
     navigateTo("home");
-  } finally { isSubmitting = false; btn.disabled = false; }
+  } catch (err) {
+    console.error("PUBLISH_ERR:", err);
+    alert("Publish failed: " + err.message);
+  } finally {
+    isSubmitting = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function publishOffer(e) {
   e.preventDefault();
   if (isSubmitting) return;
   isSubmitting = true;
-  const btn = document.getElementById("publishOfferBtn");
-  btn.disabled = true;
+  const btn = byId("publishOfferBtn");
+  if (btn) btn.disabled = true;
   try {
-    const img = await compressImageFile(offerImage.files[0], 800, 0.8);
-    const dur = Number(offerDuration.value);
+    const file = byId("offerImage")?.files?.[0];
+    const img = file ? await compressImageFile(file, 736, 0.72) : makeCatArt("Offer");
+    const dur = Number(byId("offerDuration")?.value || 24);
     const uid = auth && auth.currentUser ? auth.currentUser.uid : state.account.uid;
-    const offer = { id: "o_" + Date.now(), ownerUid: uid, image: img, title: offerTitle.value.trim(), duration: dur, expiresAt: Date.now() + dur * 3600 * 1000 };
-    if (db) await db.collection("offers").add(offer);
-    else state.offers.unshift(offer);
+    const offer = {
+      ownerUid: uid,
+      image: img,
+      title: byId("offerTitle")?.value.trim() || "",
+      duration: dur,
+      expiresAt: Date.now() + dur * 3600 * 1000
+    };
+    if (db) {
+      const ref = await db.collection("offers").add(offer);
+      state.offers.unshift({ ...offer, id: ref.id });
+    } else {
+      state.offers.unshift({ ...offer, id: "o_" + Date.now() });
+    }
     saveLocalState();
     clearPublishDraft();
     pushNotification(`New offer live (${dur}h)`);
     e.target.reset();
     navigateTo("home");
-  } finally { isSubmitting = false; btn.disabled = false; }
+  } catch (err) {
+    console.error("OFFER_ERR:", err);
+    alert("Offer publish failed: " + err.message);
+  } finally {
+    isSubmitting = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
-function renderCart() { document.getElementById("cartItemsList").innerHTML = state.cart.length ? state.cart.map(p => `<div>${p.title} - ₹${p.price}</div>`).join("") : "<p>Cart is empty.</p>"; }
-function renderNotifications() { document.getElementById("notificationsList").innerHTML = state.notifications.length ? state.notifications.map(n => `<div>${n.text} <small>(${n.time})</small></div>`).join("") : "<p>No notifications yet.</p>"; }
+function renderCart() {
+  const el = byId("cartItemsList");
+  if (!el) return;
+  el.innerHTML = state.cart.length
+    ? state.cart.map(p => `<div class="shop-mini-row"><span>${escapeHtml(p.title)}</span><strong>₹${Number(p.price || 0)}</strong></div>`).join("")
+    : "<p>Cart is empty.</p>";
+}
+function renderNotifications() {
+  const el = byId("notificationsList");
+  if (!el) return;
+  el.innerHTML = state.notifications.length
+    ? state.notifications.map(n => `<div class="shop-mini-row"><span>${escapeHtml(n.text)}</span><small>${escapeHtml(n.time)}</small></div>`).join("")
+    : "<p>No notifications yet.</p>";
+}
