@@ -1,252 +1,258 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PIIXSHOP - E-Commerce Platform</title>
-  <link rel="canonical" href="./" />
+  <title>PiixShop — Online Shop</title>
+  <link rel="icon" href="https://res.cloudinary.com/lspderlf/image/upload/f_auto,q_auto/31636" />
+  <link rel="apple-touch-icon" href="https://res.cloudinary.com/lspderlf/image/upload/f_auto,q_auto/31636" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#4a0e17" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
-  <div id="topAlertBanner" class="top-alert-banner hidden">
-    <div class="alert-content"><i class="fa-solid fa-bell"></i> <span id="topAlertText">Welcome to PIIXSHOP!</span></div>
-    <button type="button" onclick="closeTopAlert()"><i class="fa-solid fa-xmark"></i></button>
+  <div id="splashScreen" class="splash-screen hidden">
+    <img src="https://res.cloudinary.com/lspderlf/image/upload/f_auto,q_auto/30666" alt="PiixShop Splash" />
   </div>
 
-  <div id="notifPromptModal" class="modal-overlay hidden">
-    <div class="glass-modal">
-      <h3><i class="fa-solid fa-bell"></i> Notification Alert</h3>
-      <p>Enable notifications for new projects and admin approvals.</p>
+  <div id="topAlertBanner" class="top-alert hidden">
+    <span id="topAlertText"></span>
+    <button type="button" onclick="closeTopAlert()" aria-label="Close">&times;</button>
+  </div>
+
+  <div id="notifPromptModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Enable Notifications?</h3>
+      <p>Get alerts for new projects and store updates.</p>
       <div class="modal-actions">
-        <button type="button" class="btn-maroon" onclick="setNotificationPref(true)">Allow</button>
-        <button type="button" class="btn-outline" onclick="setNotificationPref(false)">Deny</button>
+        <button type="button" class="btn-primary" onclick="setNotificationPref(true)">Allow</button>
+        <button type="button" class="btn-outline" onclick="setNotificationPref(false)">Not Now</button>
       </div>
     </div>
   </div>
 
-  <header class="heading-3d">
-    <div class="header-inner">
-      <button type="button" class="icon-btn-light" onclick="toggleDrawer()" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
-      <h1 class="brand-title" onclick="navigateTo('home')">PIIXSHOP</h1>
-      <div class="header-right-icons">
-        <button type="button" class="icon-btn-light" id="notifNavBtn" onclick="navigateTo('notifications')" title="Notifications"><i class="fa-solid fa-bell"></i><span id="notifBadge" class="badge hidden">0</span></button>
-        <button type="button" class="icon-btn-light" onclick="navigateTo('cart')" title="Cart"><i class="fa-solid fa-cart-shopping"></i><span id="cartBadge" class="badge">0</span></button>
-        <button type="button" class="icon-btn-light" onclick="handleAccountClick()" title="Account"><i class="fa-solid fa-user"></i></button>
+  <div id="shareModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Share Project</h3>
+      <div id="shareButtonsContainer" class="share-links"></div>
+      <button type="button" class="btn-outline" onclick="closeShareModal()">Close</button>
+    </div>
+  </div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer(false)"></div>
+  <aside id="sideDrawer" class="side-drawer">
+    <div class="drawer-header">
+      <strong>PiixShop Menu</strong>
+      <button type="button" onclick="toggleDrawer(false)">&times;</button>
+    </div>
+    <nav class="drawer-links">
+      <button type="button" onclick="toggleDrawer(false); navigateTo('home');">Home</button>
+      <button type="button" onclick="toggleDrawer(false); navigateTo('account');">Account / Login</button>
+      <button type="button" onclick="toggleDrawer(false); navigateTo('about');">About</button>
+      <button type="button" onclick="toggleDrawer(false); navigateTo('privacy');">Privacy Policy</button>
+      <button type="button" onclick="toggleDrawer(false); navigateTo('language');">Language</button>
+      <button type="button" onclick="toggleDrawer(false); navigateTo('categories');">Categories</button>
+    </nav>
+    <div class="drawer-section-title">Categories</div>
+    <div id="drawerCategoriesGrid" class="cat-grid-4"></div>
+  </aside>
+
+  <header class="top-header">
+    <div class="header-row">
+      <button type="button" class="icon-btn" onclick="toggleDrawer()" aria-label="Menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <div class="brand-logo" onclick="navigateTo('home')">
+        <img src="https://res.cloudinary.com/lspderlf/image/upload/f_auto,q_auto/31636" alt="Logo" />
+        <span>PiixShop.</span>
       </div>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" onclick="toggleSearchBar()" aria-label="Search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+        </button>
+        <a class="icon-btn" href="mailto:Piixshop03@gmail.com" aria-label="Email">
+          <i class="fa-solid fa-envelope"></i>
+        </a>
+        <button type="button" class="icon-btn badge-wrap" onclick="navigateTo('notifications')" aria-label="Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span id="notifBadge" class="badge hidden">0</span>
+        </button>
+        <button type="button" class="icon-btn badge-wrap" onclick="navigateTo('cart')" aria-label="Cart">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span id="cartBadge" class="badge">0</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="searchBarPanel" class="search-panel hidden">
+      <input id="globalSearchInput" type="search" placeholder="Search projects, shops, categories..." oninput="runSearchQuery(this.value)" />
+      <div id="searchResultsBox" class="search-results hidden"></div>
     </div>
   </header>
 
-  <div id="searchBarPanel" class="search-bar-panel hidden">
-    <div class="search-input-row">
-      <input type="text" id="globalSearchInput" placeholder="Search projects, shops, categories..." oninput="runSearchQuery(this.value)" />
-      <button type="button" class="btn-outline" onclick="toggleSearchBar(false)">Close</button>
-    </div>
-    <div id="searchResultsBox" class="search-results-box hidden"></div>
+  <div class="heading-3d-strip">
+    <h1>PIIXSHOP COLLECTION</h1>
   </div>
 
-  <aside id="sideDrawer" class="side-drawer">
-    <div class="drawer-header">
-      <h2>PIIXSHOP</h2>
-      <button type="button" onclick="toggleDrawer(false)"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="drawer-links">
-      <a href="#account" onclick="navigateTo('account'); toggleDrawer(false);">Account / Login / Publish</a>
-      <a href="#about" onclick="navigateTo('about'); toggleDrawer(false);">About</a>
-      <a href="#privacy" onclick="navigateTo('privacy'); toggleDrawer(false);">Policy & Privacy</a>
-      <a href="#language" onclick="navigateTo('language'); toggleDrawer(false);">Language</a>
-      <a href="#categories" onclick="navigateTo('categories'); toggleDrawer(false);">Categories</a>
-    </div>
-    <div class="drawer-categories-wrap">
-      <h4>All Categories</h4>
-      <div id="drawerCategoriesGrid" class="drawer-cat-grid"></div>
-    </div>
-    <div class="drawer-socials" aria-label="Social links">
-      <a href="#home" onclick="navigateTo('home'); toggleDrawer(false);" title="Home"><i class="fa-solid fa-house"></i></a>
-      <a href="https://whatsapp.com/channel/0029VbCUc6PFXUuYPdFhnE3f" target="_blank" rel="noopener noreferrer" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-      <a href="https://www.instagram.com/piixshop_?avpt=cGJrZG4yYm5mdTVn" target="_blank" rel="noopener noreferrer" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
-      <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" rel="noopener noreferrer" title="Facebook"><i class="fa-brands fa-facebook"></i></a>
-      <a href="https://www.youtube.com/@PiixShop" target="_blank" rel="noopener noreferrer" title="YouTube"><i class="fa-brands fa-youtube"></i></a>
-      <a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" title="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
-      <a href="mailto:piixshop03@gmail.com" title="Email"><i class="fa-solid fa-envelope"></i></a>
-    </div>
-  </aside>
-  <div id="drawerBackdrop" class="drawer-backdrop hidden" onclick="toggleDrawer(false)"></div>
-
-  <main id="app">
+  <main class="container">
     <section id="page-home" class="page-view">
-      <div class="offer-section"><div class="offer-track-viewport"><div id="offerTrack" class="offer-track"></div></div></div>
+      <div class="offer-gadget">
+        <div id="offerTrack" class="offer-track"></div>
+      </div>
+
+      <div id="emptyProjectsNotice" class="empty-state hidden">No projects published yet.</div>
       <div id="homeGridTop" class="product-grid"></div>
-      <div id="emptyProjectsNotice" class="empty-state"><i class="fa-solid fa-box-open"></i><h3>No projects uploaded yet</h3><p>Click the account icon to sign in and publish.</p></div>
-      <div class="category-strip-wrap"><div id="homeCategoryStrip" class="category-strip"></div></div>
+
+      <div class="section-label">Categories</div>
+      <div id="homeCategoryStrip" class="category-strip"></div>
+
       <div id="homeGridBottom" class="product-grid"></div>
     </section>
 
     <section id="page-product" class="page-view hidden">
-      <div id="productDetailContainer" class="product-detail-container"></div>
-      <div class="category-strip-wrap"><div id="detailCategoryStrip" class="category-strip running-strip"></div></div>
-      <div id="detailRelatedGrid" class="product-grid"></div>
+      <button type="button" class="btn-outline" onclick="navigateTo('home')">&larr; Home</button>
+      <div id="productDetailContainer"></div>
+      <div class="section-label">Categories</div>
+      <div id="detailCategoryStrip" class="category-strip"></div>
     </section>
 
     <section id="page-shop" class="page-view hidden">
-      <div class="shop-header-bar">
-        <button type="button" class="btn-outline" onclick="navigateTo('home')"><i class="fa-solid fa-arrow-left"></i> Home</button>
-        <h2 id="shopPageTitle">Shop Projects</h2>
-      </div>
-      <div id="shopProjectsGrid" class="shop-manage-list"></div>
+      <button type="button" class="btn-outline" onclick="navigateTo('home')">&larr; Home</button>
+      <h2 id="shopPageTitle">Shop Projects</h2>
+      <div id="shopProjectsGrid"></div>
     </section>
 
     <section id="page-account" class="page-view hidden">
-      <div id="accountAuthStep" class="glass-panel">
-        <h2>Retailer Login / Sign-Up</h2>
-        <div class="publish-tabs">
+      <div id="accountAuthStep" class="card-box">
+        <div class="tabs-row">
           <button type="button" id="tabLoginBtn" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
-          <button type="button" id="tabSignupBtn" class="tab-btn" onclick="switchAuthTab('signup')">Sign-Up</button>
+          <button type="button" id="tabSignupBtn" class="tab-btn" onclick="switchAuthTab('signup')">Create Account</button>
         </div>
-        <form id="authLoginForm" onsubmit="handleAuthLogin(event)">
-          <label>Email *</label><input type="email" id="loginEmail" required />
-          <label>Password *</label><input type="password" id="loginPassword" minlength="6" required />
-          <button type="submit" class="btn-maroon" id="loginBtn">Login</button>
-        </form>
-        <form id="authSignupForm" class="hidden" onsubmit="handleAuthSignup(event)">
-          <label>Shop Name *</label><input type="text" id="signupShopName" required />
-          <label>Email *</label><input type="email" id="signupEmail" required />
-          <label>WhatsApp Number (10-15 digits) *</label><input type="tel" id="signupWhatsapp" required />
-          <label>Password (min 6 chars) *</label><input type="password" id="signupPassword" minlength="6" required />
-          <button type="submit" class="btn-maroon" id="signupBtn">Create Account</button>
-        </form>
-      </div>
 
-      <div id="accountRulesStep" class="glass-panel hidden">
-        <h2>Account Rules & Terms</h2>
-        <div class="rules-text">
-          <p>1. All retailers must follow PIIXSHOP's Privacy Policy and rules.</p>
-          <p>2. Login and project selling fees are currently ₹0.</p>
-          <p>3. Fake listings, fraud, or legal violations may result in suspension.</p>
-          <p>4. GST, invoicing, quality, and delivery remain the retailer's responsibility.</p>
-        </div>
-        <label class="checkbox-row"><input type="checkbox" id="acceptRulesChk" /><span>I agree to all rules and terms.</span></label>
-        <button type="button" class="btn-maroon" onclick="proceedToAccountForm()">Done (Continue)</button>
-        <button type="button" class="btn-outline" onclick="handleLogout()">Logout</button>
-      </div>
+        <form id="authLoginForm" onsubmit="handleAuthLogin(event)" class="form-stack">
+          <input id="loginEmail" type="email" placeholder="Email" required />
+          <input id="loginPassword" type="password" placeholder="Password" required />
+          <button id="loginBtn" type="submit" class="btn-primary">Login</button>
+        </form>
 
-      <div id="accountFormStep" class="glass-panel hidden">
-        <h2>Complete Retailer Profile</h2>
-        <form id="retailerRegForm" onsubmit="submitRetailerForm(event)">
-          <label>Shop Name *</label><input type="text" id="regShopName" required />
-          <label>Email *</label><input type="email" id="regEmail" required />
-          <label>WhatsApp Number *</label><input type="tel" id="regWhatsapp" required />
-          <button type="submit" class="btn-maroon" id="regSubmitBtn">Submit for Approval</button>
+        <form id="authSignupForm" onsubmit="handleAuthSignup(event)" class="form-stack hidden">
+          <input id="signupShopName" type="text" placeholder="Shop Name" required />
+          <input id="signupEmail" type="email" placeholder="Email" required />
+          <input id="signupWhatsapp" type="tel" placeholder="WhatsApp Number" required />
+          <input id="signupPassword" type="password" placeholder="Password (min 6 chars)" required />
+          <button id="signupBtn" type="submit" class="btn-primary">Sign Up</button>
         </form>
       </div>
 
-      <div id="accountThankYouStep" class="glass-panel center-text hidden">
-        <i class="fa-solid fa-gift gift-icon"></i>
-        <h1 class="thankyou-big">THANKYOU</h1>
-        <p class="thankyou-sub">We will verify your account soon and send you a notification.</p>
-        <p class="hint-text">Approval Status: <strong id="approvalStatusLabel">pending</strong></p>
-        <button type="button" class="btn-outline" onclick="checkApprovalNow()">Refresh Status</button>
-        <button type="button" class="btn-outline" onclick="handleLogout()">Logout</button>
-      </div>
+      <div id="accountRulesStep" class="card-box hidden"></div>
+      <div id="accountFormStep" class="card-box hidden"></div>
+      <div id="accountThankYouStep" class="card-box hidden"></div>
 
-      <div id="accountPublishStep" class="glass-panel hidden">
+      <div id="accountPublishStep" class="card-box hidden">
         <div class="account-top-bar">
           <span id="activeAccountInfo"></span>
           <button type="button" class="btn-outline" onclick="handleLogout()">Logout</button>
         </div>
-        <div class="publish-tabs">
+
+        <div class="tabs-row">
           <button type="button" id="tabProjectBtn" class="tab-btn active" onclick="switchPublishTab('project')">Publish Project</button>
-          <button type="button" id="tabOfferBtn" class="tab-btn" onclick="switchPublishTab('offer')">Upload Offer Post</button>
+          <button type="button" id="tabOfferBtn" class="tab-btn" onclick="switchPublishTab('offer')">Offer Post (736×314)</button>
         </div>
-        <form id="publishProjectForm" onsubmit="publishProject(event)">
-          <label>Shop Name *</label><input type="text" id="pubShop" required />
-          <label>Project Heading *</label><input type="text" id="pubTitle" required />
-          <label>Project Price (₹) *</label><input type="number" id="pubPrice" min="1" required />
-          <label>Project Category (Type your own) *</label><input type="text" id="pubCategory" placeholder="e.g. Silk" required />
-          <label>Stock Status *</label>
-          <select id="pubStock"><option value="in_stock" selected>In Stock</option><option value="sold">Sold</option></select>
-          <label>Project Details *</label><textarea id="pubDetails" rows="4" required></textarea>
-          <label>Order WhatsApp Number *</label><input type="tel" id="pubWhatsapp" required />
-          <label>Location *</label><input type="text" id="pubLocation" required />
-          <label>Upload Images (Max 3, auto-compressed to 800px)</label><input type="file" id="pubImages" accept="image/*" multiple onchange="limitFiles(this, 3)" />
-          <button type="submit" class="btn-maroon" id="publishProjectBtn">Publish (Live)</button>
+
+        <form id="publishProjectForm" onsubmit="publishProject(event)" class="form-stack">
+          <input id="pubShop" type="text" placeholder="Shop Name" required />
+          <input id="pubTitle" type="text" placeholder="Project Heading" required />
+          <input id="pubPrice" type="number" min="1" placeholder="Price (₹)" required />
+          <input id="pubCategory" type="text" placeholder="Category" required />
+          <select id="pubStock">
+            <option value="in_stock">In Stock</option>
+            <option value="sold">Sold</option>
+          </select>
+          <textarea id="pubDetails" placeholder="Project Details" required></textarea>
+          <input id="pubWhatsapp" type="tel" placeholder="Order WhatsApp Number" required />
+          <input id="pubLocation" type="text" placeholder="Location" required />
+          <input id="pubImages" type="file" accept="image/*" multiple onchange="limitFiles(this, 3)" />
+          <button id="publishProjectBtn" type="submit" class="btn-primary">Publish Project</button>
         </form>
-        <form id="publishOfferForm" class="hidden" onsubmit="publishOffer(event)">
-          <label>Offer Image *</label><input type="file" id="offerImage" accept="image/*" required />
-          <label>Offer Title</label><input type="text" id="offerTitle" />
-          <label>Duration *</label>
-          <select id="offerDuration" required><option value="12">12 Hours</option><option value="24" selected>24 Hours</option><option value="48">48 Hours</option></select>
-          <button type="submit" class="btn-maroon" id="publishOfferBtn">Publish Offer (Live)</button>
+
+        <form id="publishOfferForm" onsubmit="publishOffer(event)" class="form-stack hidden">
+          <input id="offerTitle" type="text" placeholder="Offer Title" required />
+          <select id="offerDuration">
+            <option value="12">12 Hours</option>
+            <option value="24" selected>24 Hours</option>
+            <option value="48">48 Hours</option>
+          </select>
+          <input id="offerImage" type="file" accept="image/*" required />
+          <button id="publishOfferBtn" type="submit" class="btn-primary">Publish Offer</button>
         </form>
       </div>
     </section>
 
-    <section id="page-cart" class="page-view hidden"><div class="glass-panel"><h2>Your Cart</h2><div id="cartItemsList"></div></div></section>
-    <section id="page-notifications" class="page-view hidden"><div class="glass-panel"><h2>Notifications</h2><div id="notificationsList"></div></div></section>
+    <section id="page-cart" class="page-view hidden">
+      <h2>Your Cart</h2>
+      <div id="cartItemsList"></div>
+    </section>
+
+    <section id="page-notifications" class="page-view hidden">
+      <h2>Notifications</h2>
+      <div id="notificationsList"></div>
+    </section>
+
+    <section id="page-categories" class="page-view hidden">
+      <h2>All Categories</h2>
+      <div id="allCategoriesPageGrid" class="cat-grid-4"></div>
+    </section>
+
+    <section id="page-language" class="page-view hidden">
+      <h2>Select Language</h2>
+      <div id="indianLangList" class="lang-grid"></div>
+    </section>
 
     <section id="page-about" class="page-view hidden">
       <div class="glass-luxury">
-        <h2>ABAUTS PIIXSHOP</h2>
-        <h3>PIIXSHOP — About Us & Terms</h3>
+        <h2>About Us &amp; Terms — PIIXSHOP</h2>
         <p>We warmly welcome all retailers and customers to PIIXSHOP.</p>
-        <h4>1. Compliance with Rules & Policies</h4>
-        <p>Following the platform's Privacy Policy and rules is mandatory for every user. If any violation is found, our team may suspend the relevant account. Please use the platform with trust and transparency.</p>
-        <h4>2. Login & Project Selling Fees</h4>
-        <p>App login and project selling are currently free. In the future, a fee may be introduced for Fast Login. As long as you do not log out, your account may remain active under the same session/payment; after logging out, logging back in will require the applicable fee.</p>
-        <h4>3. Communication & Data Privacy</h4>
-        <p>Customers and retailers may discuss project details directly on personal WhatsApp. During this process, we do not collect your location or private personal data. Information that you publicly share or publish remains stored securely in our system.</p>
-        <h4>4. Commission, GST & Payment Responsibility</h4>
-        <p>No commission is charged for logging in. Retailers independently determine their project pricing, GST handling, and payment methods; PIIXSHOP holds no direct authority or mediation role in these arrangements.</p>
-        <h4>5. Legal Compliance</h4>
-        <p>If a retailer sells projects without required GST/compliance or breaches applicable personal or business laws, the PIIXSHOP team may remove the listing or account, and further action may follow as permitted by law. We hope all members share and sell their projects on PIIXSHOP with honesty and responsibility.</p>
+        <ol>
+          <li><strong>Compliance with Rules &amp; Policies:</strong> Following the platform's Privacy Policy and rules is mandatory for every user.</li>
+          <li><strong>Login &amp; Project Selling Fees:</strong> App login and project selling are currently free.</li>
+          <li><strong>Communication &amp; Data Privacy:</strong> Customers and retailers may discuss project details directly on personal WhatsApp.</li>
+          <li><strong>Commission, GST &amp; Payment Responsibility:</strong> Zero commission is charged currently; retailers manage their own pricing, GST, and invoicing.</li>
+          <li><strong>Legal Compliance:</strong> Listings violating applicable laws may be removed.</li>
+        </ol>
       </div>
     </section>
 
     <section id="page-privacy" class="page-view hidden">
       <div class="glass-luxury">
-        <h2>Privacy Policy</h2>
-        <p>ــــــــــــــــــــــــــــــــــــ<br/><strong>𝗣𝗜𝗜𝗫𝗦𝗛𝗢𝗣</strong><br/>ــــــــــــــــــــــــــــــــــــ</p>
+        <h2>Privacy Policy — PIIXSHOP</h2>
         <ul>
-          <li><strong>Usage:</strong> Account creation, login, order management, app security, bug fixes, fraud prevention, and legal compliance.</li>
-          <li><strong>Payments & Zero Commission:</strong> Platform fee/commission is currently ₹0 (advance notice will be given for future changes). Payments go directly to the retailer's account/gateway via authorized payment partners; sensitive credentials like card details or UPI PINs are not stored by PIIXSHOP.</li>
-          <li><strong>Sharing:</strong> Data is shared only as needed for order fulfillment/logistics and is never sold to third parties.</li>
-          <li><strong>Security:</strong> Reasonable technical safeguards protect user data.</li>
-          <li><strong>Platform Role & Tax:</strong> PIIXSHOP is an order/connectivity tool; product quality, stock, delivery, returns, refunds, GST/Income Tax compliance, and invoicing rest with the respective retailer.</li>
-          <li><strong>Suspension:</strong> Accounts may be suspended for fake listings, fraud, or legal violations.</li>
-          <li><strong>Deletion Requests:</strong> Contact piixshop03@gmail.com to close an account or request data deletion.</li>
+          <li><strong>Usage:</strong> Account creation, login, order management, security, and fraud prevention.</li>
+          <li><strong>Payments &amp; Zero Commission:</strong> Currently ₹0 commission; card details or UPI PINs are not stored by PIIXSHOP.</li>
+          <li><strong>Sharing &amp; Security:</strong> Shared only for fulfillment; never sold to third parties.</li>
+          <li><strong>Deletion Requests:</strong> Contact <strong>Piixshop03@gmail.com</strong>.</li>
         </ul>
+        <div class="social-row">
+          <a href="https://whatsapp.com/channel/0029VbCUc6PFXUuYPdFhnE3f" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+          <a href="https://www.instagram.com/piixshop_?avpt=cGJrZG4yYm5mdTVn" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+          <a href="https://www.facebook.com/profile.php?id=61597827195661" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook"></i></a>
+          <a href="https://www.youtube.com/@PiixShop" target="_blank" rel="noopener" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+          <a href="https://pin.it/6ITYiS98H" target="_blank" rel="noopener" aria-label="Pinterest"><i class="fa-brands fa-pinterest"></i></a>
+          <a href="mailto:Piixshop03@gmail.com" aria-label="Email"><i class="fa-solid fa-envelope"></i></a>
+        </div>
       </div>
     </section>
-
-    <section id="page-language" class="page-view hidden">
-      <div class="glass-luxury">
-        <h2>Indian Languages</h2>
-        <p>Select a spoken or written language of India (stays active across refreshes):</p>
-        <div id="indianLangList" class="lang-grid"></div>
-      </div>
-    </section>
-
-    <section id="page-categories" class="page-view hidden"><div class="glass-panel"><h2>All Categories</h2><div id="allCategoriesPageGrid" class="drawer-cat-grid"></div></div></section>
   </main>
 
-  <div id="shareModal" class="modal-overlay hidden"><div class="glass-modal"><h3>Share</h3><div id="shareButtonsContainer" class="share-icons-grid"></div><button type="button" class="btn-outline" onclick="closeShareModal()">Close</button></div></div>
-
   <footer class="site-footer">
-    <div class="footer-links"><a href="#about" onclick="navigateTo('about')">About</a><a href="#privacy" onclick="navigateTo('privacy')">Privacy Policy</a></div>
-    <p class="copyright-light">©P11X5H0P-90M491</p>
+    <div class="footer-links">
+      <button type="button" onclick="navigateTo('about')">About</button>
+      <button type="button" onclick="navigateTo('privacy')">Privacy Policy</button>
+    </div>
+    <div class="copyright-nomani">&copy;2027NOMANI</div>
   </footer>
-
-  <nav class="sub-topbar" aria-label="Bottom navigation">
-    <a href="#home" onclick="navigateTo('home')" title="Home" aria-label="Home"><i class="fa-solid fa-house"></i></a>
-    <a href="#categories" onclick="navigateTo('categories')" title="Categories" aria-label="Categories"><i class="fa-solid fa-layer-group"></i></a>
-    <button type="button" class="topbar-icon-btn" onclick="toggleSearchBar()" title="Search" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
-    <a href="#account" onclick="handleAccountClick(); return false;" title="Account" aria-label="Account"><i class="fa-solid fa-user-plus"></i></a>
-  </nav>
 
   <script src="app.js"></script>
 </body>
